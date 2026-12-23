@@ -23,7 +23,8 @@
     "db:seed": "pnpm --filter @atlas-rail/database db:seed",
     "db:push": "pnpm --filter @atlas-rail/database db:push",
     "openapi": "pnpm --filter @atlas-rail/api openapi",
-    "demo:pay": "node scripts/demo-pay.mjs"
+    "demo:pay": "node scripts/demo-pay.mjs",
+    "repro:retry": "vitest run --config vitest.config.ts --reporter verbose apps/api/src/agent/pay-authority.retry.test.ts"
   },
   "devDependencies": {
     "embedded-postgres": "18.4.0-beta.17",
