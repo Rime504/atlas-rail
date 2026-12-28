@@ -1,10 +1,11 @@
 import { NestFactory } from '@nestjs/core';
-import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { ValidationPipe, Logger } from '@nestjs/common';
 import { validateEnv, DEVNET_WARNING_BANNER } from '@atlas-rail/config';
 import { assertNotMainnet } from '@atlas-rail/solana';
 import { AppModule } from './app.module';
+import { CORS_METHODS, createHttpAdapter } from './common/http-adapter';
 
 async function bootstrap() {
   const logger = new Logger('AtlasRailAPI');
@@ -17,12 +18,12 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ logger: env.LOG_LEVEL === 'debug' }),
+    createHttpAdapter({ logger: env.LOG_LEVEL === 'debug' }),
   );
 
   // Any origin in development. In production only the comma-separated CORS_ORIGINS, or none.
   const corsOrigins = (process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  app.enableCors({ origin: corsOrigins.length > 0 ? corsOrigins : env.NODE_ENV === 'production' ? false : '*' });
+  app.enableCors({ origin: corsOrigins.length > 0 ? corsOrigins : env.NODE_ENV === 'production' ? false : '*', methods: CORS_METHODS });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
   // Configure OpenAPI / Swagger Documentation
