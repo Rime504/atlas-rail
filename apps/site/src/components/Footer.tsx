@@ -19,7 +19,10 @@ const COLUMNS = [
   },
   {
     title: 'Follow',
-    links: [{ label: 'X', href: X_URL }],
+    links: [
+      { label: 'Blog', href: '/blog' },
+      { label: 'X', href: X_URL },
+    ],
   },
 ];
 

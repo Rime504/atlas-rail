@@ -1,0 +1,247 @@
+[
+  {
+    "slug": "banks-are-writing-the-agent-rules-first",
+    "date": "2026-12-28",
+    "title": "Banks are writing the agent rules first",
+    "subtitle": "HSBC and BBVA set their terms for AI agents this month, and they point in different directions.",
+    "body": [
+      "Two banks published their position on AI agents this month. They reached different answers, and I think both are worth reading closely.",
+      "On 16 December HSBC published a short statement for its online banking customers. It does not allow third-party AI agents to access customer accounts or make transactions on its digital platforms. The list is broad: payments, transfers, changes to security settings, personal information and delegated authority. Customers are asked not to share their login details with these agents. HSBC says it would look at this again once the risks can be managed safely.",
+      "BBVA in Spain took another route. According to Europa Press, it is adding a clause to its multichannel contract, effective 24 February 2027. Passwords stay personal and non-transferable, and that now explicitly covers bots and AI agents. If a customer lets an outside agent use them anyway, the customer carries the consequences. The bank says it is not responsible for an agent's decisions or errors, and it can limit or suspend operations for security reasons.",
+      "So one bank says no for now. The other says you may, at your own risk. Wells Fargo wrote something close to the second position into its terms in November.",
+      "What the two have in common is that neither can see what the customer actually allowed. The bank sees a login and a payment. It cannot tell whether the agent was asked to pay that merchant, that amount, on that day. When the only evidence is a shared password, a ban or a full transfer of risk are the two choices left.",
+      "A piece in American Banker on 24 December, by Rain's head of payments, makes the same point from the dispute side. When an agent pays from a stored value account and something goes wrong, there is no clear path for the customer to dispute it. How a dispute should work depends on whether every party can trace the path from the user's instruction to the purchase.",
+      "That trace is the missing piece. For people building agents that pay, I would treat it as part of the product from the first version. Give the agent its own credential, never the owner's password. Write the owner's instruction down as a signed approval with an amount, a payee and an expiry. Keep that approval next to each payment, so anyone can check one against the other later. On Solana this check can sit right before the agent signs, which is where I have been spending my time with Atlas Rail.",
+      "This would give banks and their customers something concrete to look at when a payment is questioned. I suspect the banks that eventually say yes to agents will ask for exactly that.",
+      "If your agent made a payment you did not expect tomorrow, what would you show your bank to explain it?"
+    ],
+    "sources": [
+      "https://www.hsbc.com/news-and-views/news/media-releases/2026/keep-your-online-banking-safe-do-not-share-login-details-with-third-party-agents",
+      "https://forbes.es/ultima-hora/1093960/bbva-incluye-una-clausula-en-sus-contratos-para-blindarse-frente-al-mal-uso-de-agentes-de-ia-por-sus-clientes/",
+      "https://www.wellsfargo.com/online-banking/online-access-agreement/index",
+      "https://www.americanbanker.com/opinion/there-is-a-huge-charge-back-problem-looming-over-agentic-payments"
+    ]
+  },
+  {
+    "slug": "a-budget-needs-someone-counting",
+    "date": "2026-12-21",
+    "title": "A budget needs someone counting",
+    "subtitle": "A JPMorgan paper and a new Sui product both deal with one budget spent in several places.",
+    "body": [
+      "I spent part of this week thinking about a very ordinary problem: counting.",
+      "On 17 December, researchers at JPMorgan published a paper called AuTHENA. It describes a way for a person to give an AI agent narrow, signed authority for a task. One example in it stayed with me. A user sets a total budget of $500. The agent orders something for $400 from one seller, then something for $80 from a second. Both are accepted. It then tries to spend $50 with a third seller, and that order is refused, because the total would reach $530.",
+      "It sounds obvious. The difficulty is that no single seller can see it. The third seller only knows about its own $50 order. Each seller can check its own part and the budget can still be broken. The paper's answer is to have one trusted service that sees every action, keeps one history, and signs off on each purchase before it goes through.",
+      "On the same day, Sui opened its Agent Payments product in public beta. Agents pay for API services over x402, using USDC held in a vault the user controls. The user sets a total budget, a limit per payment and an expiry date, and a smart contract enforces them. The user can stop the agent or withdraw the money at any time.",
+      "I read these as two answers to the same question. JPMorgan's researchers put the count in a trusted service. Sui puts the money and the limits in one contract, so whatever the agent spends from that vault is held to the same limits. The second approach is simple to explain, and it works as long as all the spending comes from that one vault.",
+      "The paper is also open about what stays hard. In its design, budget is used up when a purchase is approved, even if the payment later fails. Refunds do not fit neatly. Neither do limits that reset over time, such as a weekly allowance. The service keeping the count has to be trusted, and it has to remember its history if it restarts.",
+      "These are small details, and they are the ones an owner will notice first. If I give an agent $500 and a $400 payment fails, I expect to have $500 again. If something is refunded, I expect to see it come back.",
+      "For people building agents that pay, I would start with three plain checks. Know where the running total is kept. Know what happens to it when a payment fails. And keep a record that shows the owner's limit next to each payment made under it, so that anyone can redo the sum later. I am working through these same cases in Atlas Rail, and the failed payment is the one I find most interesting.",
+      "A budget is a promise about a total. It holds only when something is keeping the total.",
+      "If your agent buys from several services today, where is the running total kept, and what happens to it when a payment fails?"
+    ],
+    "sources": [
+      "https://opencryptology.org/2026/3349/versions/20261217T174136Z.pdf",
+      "https://www.sui.io/blog/sui-agent-payments-launches-on-sui-in-public-beta"
+    ]
+  },
+  {
+    "slug": "who-answers-for-the-agents-payment",
+    "date": "2026-12-14",
+    "title": "Who answers for the agent's payment",
+    "subtitle": "A bank's new terms and a new AWS checkout point at the same thing: a signed record of what the owner approved.",
+    "body": [
+      "Two things I read this week fit together better than I expected.",
+      "The first is a bank document. Wells Fargo updated its Online Access Agreement, effective 24 November. It now includes a section on customer responsibilities for AI agents, \"if and when\" the bank permits them. The wording is direct. Transactions made by a customer's AI agents, or by a delegate's agents, are considered authorised. The customer is \"solely responsible\" for them, and for supervising anyone they let into the account. If you let an agent reach the service, you \"accept the risk of such access.\"",
+      "I understand why a bank writes this. It cannot see inside your agent, so it puts the responsibility on the person who let the agent in. Still, it changes the owner's position. If a payment goes wrong, the question becomes what you actually allowed, and you will need a way to show it.",
+      "The second thing came from AWS. On 9 December it added checkout to AgentCore Payments, so a shopping agent can pay through Stripe, PayPal or Amazon Pay inside the conversation. The part I found most useful is how approval works. The buyer sees the merchant, the total and the item count, and clicks approve. AgentCore signs that approval as a mandate. A payment can only start if a confirmed, unexpired mandate matches the current cart, and any charge above the approved total is rejected. Approvals expire fifteen minutes after the buyer says yes. Every step leaves an audit trail.",
+      "AWS is also honest about a limit. Its own post says these checks make it harder for an agent to approve itself, and that they do not prove a person clicked.",
+      "Put together, the picture is fairly clear to me. Banks are telling owners the risk is theirs. Large platforms are starting to produce a signed record of what the owner approved, tied to a specific amount and a specific moment. Those two pieces belong together. The record is what lets an owner show, after the fact, where their permission started and where it stopped.",
+      "For people building agents that pay with stablecoins, I think the lesson carries over. The AWS design is for cards, and the shape works anywhere: a signed approval, scoped to an amount and a recipient, with an expiry, checked before the agent signs anything. On Solana that check can sit right before the transaction is signed, and the approval can be kept next to the payment it covered. It is the kind of thing I am building into Atlas Rail, and this week made the reason easier to explain.",
+      "One more thing I keep coming back to. A signed approval is only as strong as the path it travels. If the agent can reach the same inbox or device the approval comes through, it may end up saying yes to itself. Wherever you put the approval step, keep it somewhere the agent cannot touch.",
+      "I would like to hear from others building here. If your bank says you are solely responsible for your agent, what record would you want on hand the day something goes wrong?"
+    ],
+    "sources": [
+      "https://www.wellsfargo.com/online-banking/online-access-agreement/index",
+      "https://aws.amazon.com/blogs/machine-learning/enable-safe-agentic-payments-through-your-agent-with-agentcore-payments/"
+    ]
+  },
+  {
+    "slug": "caps-tell-you-how-much-splits-ask-where",
+    "date": "2026-12-07",
+    "title": "Caps tell you how much. Splits ask where.",
+    "subtitle": "Two small changes this week in agent payments, and the question they raise together.",
+    "body": [
+      "Two small changes shipped this week that say a lot about where agent payments are heading.",
+      "The first is in x402 itself. The \"exact\" payment scheme on Solana now supports splits. A server can take one payment from an agent and carve fixed amounts out of it for up to eight extra recipients. Everything settles in one atomic transaction. Facilitators have to opt in before it works.",
+      "That sounds like plumbing, and it is. It still matters. Many real services have more than one party behind them. A marketplace takes a fee. A reseller passes most of the money to the provider. A platform pays a commission to whoever brought the user in. Until now, each of those needed a second step after the payment. Now the split can happen inside the payment.",
+      "The second change came from Coinbase. On 3 December it announced Wallet MCP, which lets an AI agent work with a self-custody Coinbase Wallet. The agent can check balances, trade, send tokens and pay for x402 services. What interested me most was the setup. There are two modes. You can connect your main wallet and approve every transaction yourself. Or you can create a separate agent wallet, fund it, set a daily spend limit, and let the agent act on its own within that limit.",
+      "I think the second mode is where most people will end up. Approving every payment by hand stops working once an agent makes dozens of small calls a day. A separate wallet with a cap is simple and easy to explain.",
+      "Put the two changes side by side and a new question appears. A daily cap tells you how much an agent can spend. It says nothing about where the money goes. With splits, one payment can now reach up to nine addresses, and the server the agent is paying chooses them. An agent could stay well under its cap while part of a payment goes to an address the owner has never heard of. The cap is respected. The owner may still be unhappy.",
+      "For people building agents that pay, my practical takeaway is to think about recipients as well as amounts. Keep a record of who the owner agreed to pay, and check each split against it before the agent signs. On Solana the splits sit inside the transaction the agent signs, so this check can happen before anything settles. This is close to the problem I am working on with Atlas Rail, and this week made it more concrete for me.",
+      "None of this is urgent in dollar terms. When I checked 402radar on 7 December, it showed about $91,000 of x402 volume over the last 30 days, with Solana at around $6,300. Paid agent traffic is still small. I see that as the right moment to settle these rules, while mistakes are cheap.",
+      "I am curious how others think about this. If your agent pays a service that splits the payment, would you want to approve each recipient, or is a total cap enough for you?"
+    ],
+    "sources": [
+      "https://docs.x402.org/schemes/exact.md",
+      "https://x.com/CoinbaseWallet/status/2128580462365053294",
+      "https://402radar.io/stats"
+    ]
+  },
+  {
+    "slug": "writing-down-what-the-owner-said-yes-to",
+    "date": "2026-11-30",
+    "title": "Writing down what the owner said yes to",
+    "subtitle": "Two groups this week pointed at the same gap in agent payments.",
+    "body": [
+      "Two pieces I read this week said the same thing in different rooms.",
+      "The first came from the Agentic AI Foundation, the Linux Foundation group whose members include OpenAI, Anthropic, Google and Microsoft. In an interview with CoinDesk on 21 November, its executive director Mazin Gilbert described working groups on spending limits, identity checks and emergency controls for agents. They are also looking at how an agent can show what a customer approved and what it did afterwards, with bank cards and with stablecoins. His view is that contracts, regulators and courts decide liability, and standards can make it clear and provable who stood behind an agent.",
+      "The second was a framework for banks from the Solana Research Institute, published on 25 November, on treating AI agents as customers. It lists six controls. Record the mandate, with its scope, caps, expiry and how it is revoked. Issue short-lived credentials that can be withdrawn. Enforce value and rate limits. Be able to halt a faulty agent. Be able to reconstruct what an agent did and under what authority. It also makes a point I think many crypto builders skip over. A public ledger shows that a payment happened. On its own, it cannot prove what the customer authorised.",
+      "Put together, these tell me where the hard part of agent payments is moving. Sending a stablecoin payment is the part that already works well. The open question is the record that sits next to the payment. Who gave this agent permission, for how much, for how long, and can they take it back.",
+      "The numbers are a useful reality check. When I looked at 402radar's tracker on 30 November, it showed about $126,000 of x402 payment volume over the last 30 days across Base and Solana, down 42% on the period before. Solana's part of that was around $6,000. Real paid agent traffic is still small. I find that reassuring. The rules are being written before the volume arrives, which is the right order.",
+      "For people building agents that pay, my takeaway is practical. Keep the owner's instructions as data you can show later, separate from the agent's code. Limits that live only inside one platform's settings will be hard to prove to a bank, a regulator or a counterparty somewhere else. A signed mandate that each payment can be checked against travels better. This is the piece I am working on with Atlas Rail, and the bank framework reads like a checklist I can test against.",
+      "I am curious how others handle this today. If your agent pays for things, where does the record of what you allowed it to do actually live?"
+    ],
+    "sources": [
+      "https://www.coindesk.com/tech/2026/11/21/openai-anthropic-and-rivals-seek-ai-agent-rules-to-prevent-commerce-chaos",
+      "https://solresearch.institute/posts/agentic-payments-know-your-agent",
+      "https://402radar.io/stats"
+    ]
+  },
+  {
+    "slug": "who-can-switch-the-agent-off",
+    "date": "2026-11-23",
+    "title": "Who can switch the agent off",
+    "subtitle": "AWS, Singapore's regulator and a fraud survey all pointed at the same missing piece last week.",
+    "body": [
+      "Three things I read last week point at the same gap.",
+      "On 19 November AWS Marketplace started accepting x402 payments from AI agents through Bedrock AgentCore. Agents pay per request in US dollars on the normal AWS bill, with no crypto wallet. Before an agent spends anything, the customer sets spending limits, approved sellers and guardrails.",
+      "Two days earlier Sumsub published its fraud survey of 1,400 risk professionals. 53% of businesses said they had been hit by fraud involving AI agents. Only 37% track who deploys their agents. Only 12% can suspend or revoke an agent's access.",
+      "And on 18 November the Monetary Authority of Singapore said its new Future of Finance Institute will set up an Agentic Money Sandbox. Banks will test how agents transact with digital money \"within defined authority, limits and safeguards\". There are no dates yet, and no detail on which kinds of money.",
+      "Put together, I read it like this. The payment part of agent payments is getting solved. x402 now has AWS behind it. The part that is still thin is permission. Who said this agent could spend, how much, with whom, and how do you stop it?",
+      "AWS answers that inside its own walls. The limits live in the AWS account, and they work well for anything bought on AWS. Most agents will not live inside one company, though. An agent that pays an API on one platform, a data seller on another and a contractor in stablecoins needs its limits to travel with it.",
+      "The Sumsub number is the one I keep coming back to. One business in eight can revoke an agent. Most teams running agents today could not cleanly turn one off if it started spending in ways they did not expect. That is an ordinary operations problem, and it already costs money.",
+      "For people building agents that pay, my takeaways are simple. Write the owner's limits down before the agent runs, in a form a machine can check. Keep them outside the agent, so it cannot edit its own allowance. Make revocation a normal action with a record, so you can show later what was allowed and when it stopped. This is the problem I am working on with Atlas Rail on Solana, and it is good to see a regulator describe the same shape.",
+      "The MAS sandbox is worth watching for one reason. When a central bank writes authority, limits and safeguards into a test programme, those words tend to become requirements a few years later.",
+      "So here is my question for anyone already running agents with real money. If one of them misbehaved tonight, how long would it take you to stop it, and could you prove afterwards what it had been allowed to do?"
+    ],
+    "sources": [
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/marketplace-agentic-payments-agentcore/",
+      "https://sumsub.com/newsroom/a-new-era-of-humanity-over-half-of-businesses-report-fraud-involving-ai-agents-but-only-1-in-8-can-revoke-agentic-access",
+      "https://www.mas.gov.sg/news/media-releases/2026/mas-and-future-of-finance-institute-set-out-initiatives-in-support-of-national-ai-missions"
+    ]
+  },
+  {
+    "slug": "where-the-permission-lives",
+    "date": "2026-11-16",
+    "title": "Where the permission lives",
+    "subtitle": "OpenAI and Rain both shipped owner control of agent spending last week, with the rule in different places.",
+    "body": [
+      "Two launches last week made something clear to me. Controlling what an AI agent can spend is becoming a normal product feature.",
+      "On 13 November OpenAI launched ChatGPT Wallet with Visa, Mastercard and American Express. Its agents pay with network tokens instead of real card numbers. Each purchase needs a security check from the person, such as Face ID. It starts with ChatGPT Pro users in the US.",
+      "Three days earlier Rain launched Agent Vaults. Each agent gets its own vault, funded in stablecoins and held in a non-custodial wallet. The agent spends through single-use Visa or Mastercard cards. The amount, the merchant and the expiry are fixed when the card is issued. The owner sets the rules once. The agent cannot raise its own limit, and anything outside the rules waits for a human to approve it.",
+      "I think both designs are sensible. They also show two different ideas of permission.",
+      "OpenAI's version asks the person every time. That is safe, and it is also slow. The point of an agent is that it acts while you are doing something else. A wallet that needs your face for each purchase works well for a pair of shoes. It works less well for an agent paying for hundreds of API calls an hour.",
+      "Rain's version writes the permission down in advance and lets the card enforce it. That is closer to how I think agent payments will work at scale. The owner decides once, and the system holds the line. What I notice is where the rule lives. It lives with the card issuer. The merchant on the other side sees a valid card. It does not see what the owner agreed to.",
+      "For agents paying over x402 with stablecoins, there is no card in the middle. The payment is a signed transaction. So the question becomes where the owner's rule sits and who can check it. If the rule is only in the agent's own code, nobody else can verify it. If it is checked before the transaction is signed, and leaves a record, then the owner, the seller and anyone auditing later can all see what was allowed.",
+      "The Solana Foundation seems to see the same gap. Its second Request for Startups, published on 12 November, includes a call for transaction monitoring and onchain firewalls for AI agents. The Foundation is saying plainly that agent spending needs guard rails on the chain itself.",
+      "This is the problem I work on with Atlas Rail, so I pay attention when big companies ship their answer to it. What I take from this week is that the question of whether agents should have limits is settled. The open part is whether those limits stay inside each wallet and card program, or become something portable that any seller can check.",
+      "For people building agents that pay today, I would ask one practical thing. If your agent made a payment it should not have, could you show afterwards exactly what it was allowed to do, and who agreed to it?",
+      "I would like to hear from builders on this. Where does your owner's permission live today, and who besides you can see it?"
+    ],
+    "sources": [
+      "https://openai.com/index/introducing-chatgpt-wallet/",
+      "https://www.prnewswire.com/news-releases/rain-agent-vaults-bring-embedded-payments-to-ai-agents-302935044.html",
+      "https://solana.com/request-for-startups"
+    ]
+  },
+  {
+    "slug": "wrong-and-still-paid",
+    "date": "2026-11-09",
+    "title": "Wrong, and still paid",
+    "subtitle": "Visa's agent shopping test and a live Solana payment channel point at the same quiet check.",
+    "body": [
+      "Visa published a benchmark last week that I keep coming back to. It tested 22 AI models from 12 labs on 15 shopping challenges. The overall pass rate was 57.2%. That part did not surprise me much. This part did: in about 54% of the runs that failed, the agent still bought something.",
+      "So an agent can get the task wrong and still complete the purchase. The payment step has no idea the shopping step went badly. It sees a valid request and pays.",
+      "Visa says it will extend the testing to checkout, payment and order placement. I am glad, because that is where a wrong answer turns into money.",
+      "The same week, I spent time with PayAI's notes on x402 batch settlement, which went live on Solana in October. The idea is simple. An agent prefunds a USDC escrow, makes many paid calls, and the merchant settles them in batches instead of one transaction per call. PayAI sponsors setup and fees. New channels take deposits from 0.01 to 100 USDC.",
+      "There are two modes. In client mode, the agent signs each voucher. In server mode, the agent trusts a merchant operator key to sign cumulative charges after metering usage. PayAI is direct about what that means. The operator can authorize charges up to the funded balance, and the on-chain program does not check whether usage was measured correctly. Their advice is to allowlist trusted operators and cap total escrow.",
+      "I appreciate that honesty. It is good advice, and in that mode it is also the whole of the protection. A cap bounds the loss. An allowlist decides who you trust. Neither tells you whether a given charge matches what the owner meant.",
+      "Put the two together and a pattern shows up. Agents will sometimes be wrong. Payment rails are getting fast and cheap enough that each wrong call costs very little and the total adds up quietly. The check that matters sits between the agent wanting to pay and the money moving. Today that check is mostly a number someone set once.",
+      "I build in AI agent payments on Solana, with Atlas Rail, so I am not neutral here. Still, I think the useful exercise for any team is small. Take one agent that pays. Write down what its owner would actually approve: which payees, what amounts, for how long. Then look at what your stack enforces. For most of us, the distance between those two lists is the real risk.",
+      "Batch channels are a real improvement for cost, and I expect a lot of agent traffic to move onto them. I would like the permission question to move with it, early, before the first bad week makes the case for us.",
+      "So here is what I am curious about. If you run agents that pay today, what does your owner's intent look like written down, and which part of it does your system actually check?"
+    ],
+    "sources": [
+      "https://usa.visa.com/about-visa/newsroom/press-releases.releaseId.22936.html",
+      "https://blog.payai.network/x402-batch-settlement-is-live-on-solana-pay-per-call-settle-once/"
+    ]
+  },
+  {
+    "slug": "reached-is-a-long-way-from-allowed",
+    "date": "2026-11-02",
+    "title": "Reached is a long way from allowed",
+    "subtitle": "What Binance's early account of its $6.3 billion incident suggests for anyone running agents that pay.",
+    "body": [
+      "On October 30, Binance said an estimated $6.3 billion had been hit by unauthorized withdrawals. I have been reading its updates since, and one part stays with me.",
+      "Binance says its initial investigation suggests a compromised DevOps engineer's laptop let an attacker reach a service container and submit withdrawal transactions. It also says it found no evidence of a wallet private key leak.",
+      "That is an early finding, and Binance words it carefully. The detailed post-mortem is still to come, so I will wait for it before saying what failed. The outline is still worth thinking about, because it is unusual.",
+      "The usual story about crypto losses is about keys. Someone steals a key, so we protect keys better. On the account so far, this one looks different. A service that could submit withdrawals was reached, and withdrawals were submitted.",
+      "I build in AI agent payments on Solana, so I read this through that lens. An agent is a service that holds some authority to move money and acts without anyone watching. It is easy to set one up like any other internal service. The request comes from the right place with the right credentials, so it goes through.",
+      "That gives every team with a paying agent a simple exercise. Assume someone gets into the machine running your agent. Trace what would stop them from paying anyone they like.",
+      "A spending cap helps, because it bounds the damage. I would want one more thing. The instruction to pay and the permission to pay should live in different places, so that reaching one does not give you the other. The owner sets the rules once, ahead of time, somewhere the running service cannot change them.",
+      "The recovery is also worth noticing. Binance says it will cover losses from its SAFU fund and company funds. It reported about $3 billion frozen on-chain as of October 30, and about 95% of the impacted amount covered by November 1, when phased withdrawals began. Few companies could do that. A small team running agents has no such cushion, so its protection has to sit before the money moves.",
+      "One small related note. Solana's October 29 changelog says offchain message signing has been released. A message an owner can sign could be a plain way to state what an agent may do. I have not tried it for this yet, so treat that as a note to myself.",
+      "When Binance publishes its post-mortem, I will read it for one detail: what check, if any, stood between the service container and the withdrawal. That is the part that carries over to agents.",
+      "I would like to know how others handle this. If the machine running your agent were compromised tonight, what is the last check before money moves, and who controls it?"
+    ],
+    "sources": [
+      "https://www.binance.com/en/support/announcement/detail/c5a8729a97ac486d963784d96c5642d7",
+      "https://www.binance.com/en/support/announcement/detail/73911fb819b240f88b88256bdd318eda",
+      "https://solana.com/news/solana-changelog-october-29-2026"
+    ]
+  },
+  {
+    "slug": "the-default-limit-was-missing",
+    "date": "2026-10-26",
+    "title": "The default limit was missing",
+    "subtitle": "A disclosed x402 SDK flaw and new Chainalysis data both point at the moment an agent agrees to pay.",
+    "body": [
+      "Two things I read this week fit together in a way I keep thinking about.",
+      "The first is a set of flaws in the x402 SDKs, found by the security firm V12 and reported by The Hacker News on October 23. The most serious one is simple to describe. Before version 2.23.0, the default x402 client would sign a payment for whatever amount a 402 response asked for, up to the wallet's full balance of a supported token. An agent that signed automatically, with no limit set by the app, could be drained by a hostile API.",
+      "A second flaw sat on the Solana side. The TypeScript facilitator accepted a token approval as if it were a payment. An approval moves no tokens, so a merchant could deliver the resource and never get paid. Both are fixed in 2.23.0 and later, and neither V12 nor the x402 Foundation has reported any attacks. For teams that cannot upgrade yet, the suggested workaround is a payment policy that drops any option above a set amount.",
+      "The second thing is a Chainalysis report from October 14 on crypto adoption in North America. It counts more than 138 million x402 transactions on Base through June. The figure that stayed with me is about timing. In Q3 2025, 4% of x402 wallets spent within an hour of being funded. In Q3 2026, it was 67%. The median wallet age at first spend fell from 73 days to 18 minutes.",
+      "Put together, the picture is this. Wallets are being funded and handed to software that starts paying almost at once. Until recently, the tool most of that software used would agree to any price it was quoted, unless a developer had thought to add a limit.",
+      "This is what early protocols look like, and the fixes shipped. It still tells me where the real work sits. The payment request comes from the seller. The decision to pay has to come from somewhere the seller cannot reach, with rules the owner set before the agent ever saw a price.",
+      "My notes for builders this week are practical. Check which x402 client version your agents run, and upgrade to 2.23.0 or later. If you run a Solana facilitator on the TypeScript SDK, upgrade @x402/svm as well. Then write down, in one sentence, what your agent is allowed to pay for and how much. If you cannot, the SDK default is making that decision for you.",
+      "This is the problem we are working on at Atlas Rail, and weeks like this make it feel less abstract.",
+      "I would like to hear from people running agents that pay today. Where does your spending limit live, and who would notice first if it were wrong?"
+    ],
+    "sources": [
+      "https://thehackernews.com/2026/10/critical-x402-sdk-flaw-could-let.html",
+      "https://www.chainalysis.com/blog/north-america-crypto-adoption-2026/"
+    ]
+  },
+  {
+    "slug": "where-an-agents-spending-decision-actually-happens",
+    "date": "2026-10-19",
+    "title": "Where an agent's spending decision actually happens",
+    "subtitle": "Solana agent payments are getting faster and more off-chain. The approval step is still finding its place.",
+    "body": [
+      "This week I spent most of my time reading about two changes on Solana and thinking about where the decision to spend sits for an AI agent.",
+      "The first is payment channels. In its September payments recap, the Solana Foundation describes the model plainly. An agent authorizes a spending limit once, spends against it, and settles once at the end. In testing, the Foundation reports more than a million payments per second through a channel proxy. The same recap says Solana carried 76% of x402 transactions between August 22 and September 19, about 23.2 million against 3.39 million on the next network.",
+      "What I noticed is where the individual payments now live. Inside a channel, each call an agent pays for is a signed message that does not touch the chain on its own. The chain sees the deposit and the final settlement. Everything in between is decided by whoever holds the signing key and whatever rules that key follows.",
+      "The second change is Alpenglow, which activates on mainnet at epoch 1064, around Wednesday 21 October. The Foundation's upgrade page puts finality at a target of about 150 milliseconds, down from roughly 12.8 seconds. For anyone building payments, this changes timeouts and retry logic. It also shortens the window in which a person could reasonably step in before money moves.",
+      "Put those two together and the direction is clear. Payments are getting cheaper, faster and more frequent. The moments where a human might check something are getting rarer.",
+      "Some good pieces are already in place. Solana's Subscriptions and Allowances program gives on-chain caps that expire and recur, and it is pitched directly as budgets for agents. On the pay.sh repository, a public RFC from a team building a spending app asks the maintainers for a way to plug spend grants and budgets into the flow before signing. It had no maintainer reply when I last looked. People are working on the same question from different sides.",
+      "A cap answers how much. The harder questions are what the money is for, on whose behalf it is spent, and what record is left for a merchant or an auditor to check later. That is the part I keep coming back to, and it is what we are working on with Atlas Rail.",
+      "For builders, my practical notes this week are small. If you run anything on Solana that waits for confirmation, re-check your timeouts after Wednesday. If your agent pays through a channel, write down who can sign spending on its behalf and under what limits. If the answer is the agent itself, with no limits, that is worth fixing before volumes grow.",
+      "I am curious how others handle this today. If your agent spends money, where does the rule that limits it actually live: in the prompt, on your server, or on chain?"
+    ],
+    "sources": [
+      "https://solana.com/news/payments-on-solana-september-2026-in-five-stories",
+      "https://solana.com/upgrades/alpenglow",
+      "https://solana.com/news/subscriptions-and-allowances",
+      "https://github.com/solana-foundation/pay/issues/505"
+    ]
+  }
+]
