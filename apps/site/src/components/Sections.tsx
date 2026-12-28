@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { CodeTabs } from './CodeTabs';
 import {
   CONCURRENCY_REPORT,
+  FOUNDER,
   GITHUB,
   INTEGRATE,
   LIVE_RUNS_REPORT,
@@ -352,8 +353,15 @@ export function ShippingNext() {
 
 /* ---- Team --------------------------------------------------------------------------------------- */
 
-const TEAM = [
-  { name: 'Rime Khatib', role: 'Co-founder, lead engineer' },
+const TEAM: { name: string; role: string; links?: { label: string; href: string }[] }[] = [
+  {
+    name: FOUNDER.name,
+    role: 'Co-founder, lead engineer',
+    links: [
+      { label: `Follow ${FOUNDER.xHandle} on X`, href: FOUNDER.x },
+      { label: 'GitHub', href: FOUNDER.github },
+    ],
+  },
   { name: 'Divyesh Shan', role: 'On-chain engineer' },
 ];
 
@@ -362,10 +370,19 @@ export function Team() {
     <section aria-labelledby="team-title" className="section">
       <SectionHeader id="team-title" eyebrow="Team" title="The people behind it." />
       <ul className="mt-14 grid gap-4 md:grid-cols-3">
-        {TEAM.map(({ name, role }) => (
+        {TEAM.map(({ name, role, links }) => (
           <li key={name} className="card p-7">
             <p className="text-[19px] font-semibold text-white">{name}</p>
             <p className="mt-2 text-[15px] leading-relaxed text-muted">{role}</p>
+            {links && (
+              <p className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-[14px]">
+                {links.map((l) => (
+                  <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="link-quiet">
+                    {l.label}
+                  </a>
+                ))}
+              </p>
+            )}
           </li>
         ))}
       </ul>

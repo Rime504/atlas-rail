@@ -21,7 +21,7 @@ export function Hero() {
           Proof of permission for every AI agent payment.
         </h1>
         <p className="mx-auto mt-6 max-w-xl text-[18px] leading-relaxed text-muted sm:text-[20px]">
-          The authorization layer for AI agent payments on Solana.
+          Set the rules for what your team and your AI agents can spend. Every payment is checked before it&rsquo;s signed, with a receipt that proves it was allowed.
         </p>
         <div className="rise rise-4 mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link href={START} className="btn-accent h-14 w-full px-9 text-[17px] sm:w-auto">
