@@ -12,6 +12,7 @@ const LINKS = [
   { href: '/#use-cases', label: 'Use cases' },
   { href: '/#developers', label: 'Developers' },
   { href: '/#proof', label: 'Proof' },
+  { href: '/blog', label: 'Blog' },
   { href: GITHUB, label: 'Docs', external: true },
 ];
 
