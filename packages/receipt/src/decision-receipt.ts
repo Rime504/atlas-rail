@@ -2,11 +2,14 @@ import {
   AgentMandate,
   JsonValue,
   MessageSigner,
+  PostQuantumSignature,
   SIGNATURE_DOMAIN,
   SignedDecision,
+  checkPostQuantum,
   hashCanonical,
   hashMandate,
   signDomainHash,
+  signPostQuantum,
   verifyDecisionMatchesScope,
   verifyDecisionSignature,
   verifyDomainHash,
@@ -16,7 +19,7 @@ import { ChainClient, checkRootAnchor, findMandatePda } from '@atlas-rail/solana
 import { PublicKey } from '@solana/web3.js';
 import { encodeBatchHeader, hashBytes, saltedLeafPreimage } from './batch-file';
 import { verifyMerkleProof } from './merkle';
-import type { AnchorProof, ReceiptCheck, ReceiptVerification } from './receipt';
+import { hashReceiptDocument, type AnchorProof, type ReceiptCheck, type ReceiptVerification } from './receipt';
 
 export const DECISION_RECEIPT_TYPE = 'atlasrail.decision-receipt' as const;
 const DEFAULT_MANDATE_PROGRAM_ID = 'CnGoTE5Bxc8MFGaeK5LDv5uAZ7pNiktMunYy8JZcLY4k';
@@ -46,7 +49,7 @@ export interface DecisionReceipt {
   answer: AuthorityAnswer;
   issuedAt: number;
   receiptHash: string;
-  instance: { publicKey: string; signature: string };
+  instance: { publicKey: string; signature: string; postQuantum?: PostQuantumSignature };
   /** Added after the batch is anchored. Not covered by the receipt signature. */
   anchor?: AnchorProof;
 }
@@ -69,7 +72,13 @@ export async function buildDecisionReceipt(
   if (input.decision.record.mandateHash !== hashMandate(input.mandate)) throw new Error('Decision was made under a different mandate');
   const receiptHash = computeDecisionReceiptHash(input);
   const signature = await signDomainHash(signer, SIGNATURE_DOMAIN.receipt, receiptHash);
-  return { type: DECISION_RECEIPT_TYPE, version: '0.1', ...input, receiptHash, instance: { publicKey: signer.publicKey, signature } };
+  const document = { type: DECISION_RECEIPT_TYPE, version: '0.1' as const, ...input, receiptHash };
+  const postQuantum = await signPostQuantum(signer, {
+    domain: SIGNATURE_DOMAIN.receipt,
+    hash: receiptHash,
+    documentHash: hashReceiptDocument(document),
+  });
+  return { ...document, instance: { publicKey: signer.publicKey, signature, ...(postQuantum ? { postQuantum } : {}) } };
 }
 
 function check(id: string, title: string, ok: boolean, message: string): ReceiptCheck {
@@ -83,7 +92,7 @@ function check(id: string, title: string, ok: boolean, message: string): Receipt
  */
 export async function verifyDecisionReceipt(
   input: unknown,
-  options: { chain?: ChainClient | null; trustedInstanceKeys: readonly string[]; requireAnchor?: boolean; programId?: string },
+  options: { chain?: ChainClient | null; trustedInstanceKeys: readonly string[]; trustedPostQuantumKeys?: readonly string[]; requireAnchor?: boolean; programId?: string },
 ): Promise<ReceiptVerification> {
   const checks: ReceiptCheck[] = [];
   const receipt = input as DecisionReceipt;
@@ -101,6 +110,17 @@ export async function verifyDecisionReceipt(
   const sigOk = verifyDomainHash(receipt.instance.publicKey, SIGNATURE_DOMAIN.receipt, receipt.receiptHash, receipt.instance.signature);
   const pinned = options.trustedInstanceKeys.includes(receipt.instance.publicKey);
   checks.push(check('INSTANCE_SIGNATURE', 'Signed by the Atlas Rail instance key', sigOk && pinned, !sigOk ? 'Signature does not verify' : pinned ? 'Valid signature by a pinned key' : 'Signer is not a pinned key'));
+  const postQuantum = checkPostQuantum(
+    receipt.instance.postQuantum,
+    () => ({
+      domain: SIGNATURE_DOMAIN.receipt,
+      hash: receipt.receiptHash,
+      signerPublicKey: receipt.instance.publicKey,
+      documentHash: hashReceiptDocument(receipt),
+    }),
+    options.trustedPostQuantumKeys,
+  );
+  if (postQuantum) checks.push(check('POST_QUANTUM_SIGNATURE', 'Post-quantum co-signature (ML-DSA-44)', postQuantum.ok, postQuantum.message));
   const chain = verifyMandateChain(receipt.mandate);
   checks.push(check('MANDATE_CHAIN', 'Mandate delegation chain', chain.valid, chain.valid ? 'Owner, approver and agent signatures verify' : chain.errors[0] ?? 'Mandate does not verify'));
   const decisionSig = verifyDecisionSignature(receipt.decision);

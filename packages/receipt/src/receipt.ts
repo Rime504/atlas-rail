@@ -5,23 +5,27 @@ import {
   JsonValue,
   MessageSigner,
   OwnerApprovalCheck,
+  PostQuantumSignature,
   SIGNATURE_DOMAIN,
   SIGNATURE_SCHEME,
   SignatureScheme,
   SignedDecision,
   X402Offer,
   approvalSigners,
+  checkPostQuantum,
   hashCanonical,
   hashMandate,
   hashOffer,
   isSha256Hex,
   sha256Hex,
   signDomainHash,
+  signPostQuantum,
   verifyDecisionMatchesScope,
   verifyDecisionSignature,
   verifyDomainHash,
   verifyMandateChain,
   verifyOwnerApproval,
+  verifySellerQuote,
 } from '@atlas-rail/mandate';
 import { ChainClient, checkChannelSettlement, checkRootAnchor, checkSettlement, findMandatePda } from '@atlas-rail/solana';
 import { MerkleStep, verifyMerkleProof } from './merkle';
@@ -86,7 +90,7 @@ export interface BoundReceipt extends BoundReceiptBody {
   /** SHA-256 over the canonical binding of mandate hash, offer, decision hash, tx signature, response hash, timestamp. */
   receiptHash: string;
   /** `scheme` missing means `ed25519`. Not part of `receiptHash`. */
-  instance: { publicKey: string; signature: string; scheme?: SignatureScheme };
+  instance: { publicKey: string; signature: string; scheme?: SignatureScheme; postQuantum?: PostQuantumSignature };
   /** Added after the receipt is issued, once its batch has been anchored. Not covered by the receipt signature. */
   anchor?: AnchorProof;
 }
@@ -112,6 +116,18 @@ export function computeReceiptHash(body: {
     responseHash: body.hashes.responseHash,
     timestamp: body.issuedAt,
   } as unknown as JsonValue);
+}
+
+/**
+ * What the post-quantum co-signature covers on top of `receiptHash`: the whole receipt except
+ * `instance` and the later `anchor`. `mandateHash` leaves out the delegation chain, so without this
+ * someone who can forge Ed25519 could rewrite who signed the mandate.
+ */
+export function hashReceiptDocument(receipt: { receiptHash: string; instance?: unknown; anchor?: unknown }): string {
+  const { instance: _instance, anchor: _anchor, ...document } = receipt;
+  void _instance;
+  void _anchor;
+  return hashCanonical(document as unknown as JsonValue);
 }
 
 export class ReceiptBuildError extends Error {
@@ -161,7 +177,16 @@ export async function buildReceipt(input: BuildReceiptInput, instanceSigner: Mes
   };
   const receiptHash = computeReceiptHash(body);
   const signature = await signDomainHash(instanceSigner, SIGNATURE_DOMAIN.receipt, receiptHash);
-  return { ...body, receiptHash, instance: { publicKey: instanceSigner.publicKey, signature, scheme: SIGNATURE_SCHEME } };
+  const postQuantum = await signPostQuantum(instanceSigner, {
+    domain: SIGNATURE_DOMAIN.receipt,
+    hash: receiptHash,
+    documentHash: hashReceiptDocument({ ...body, receiptHash }),
+  });
+  return {
+    ...body,
+    receiptHash,
+    instance: { publicKey: instanceSigner.publicKey, signature, scheme: SIGNATURE_SCHEME, ...(postQuantum ? { postQuantum } : {}) },
+  };
 }
 
 /* -------------------------------------------------------------------------------------------------
@@ -194,6 +219,11 @@ export interface VerifyReceiptOptions {
    * labeled untrusted. Security-sensitive callers leave this unset.
    */
   untrusted?: boolean;
+  /**
+   * Base64 ML-DSA-44 keys this verifier trusts. When set, the receipt must carry a post-quantum
+   * co-signature by one of them. When unset, a co-signature is still checked if there is one.
+   */
+  trustedPostQuantumKeys?: readonly string[];
   /** Chain access for the anchor and settlement checks. Without it those checks are SKIPPED. */
   chain?: ChainClient | null;
   /** Verify the settlement transaction on-chain (requires `chain`). Default true when `chain` is given. */
@@ -289,6 +319,18 @@ export async function verifyReceipt(input: unknown, options: VerifyReceiptOption
           : `Instance key ${receipt.instance.publicKey} is not in the trusted key list`;
   checks.push(check('INSTANCE_SIGNATURE', 'Signed by the Atlas Rail instance key', instanceOk, instanceMessage));
 
+  const postQuantum = checkPostQuantum(
+    receipt.instance.postQuantum,
+    () => ({
+      domain: SIGNATURE_DOMAIN.receipt,
+      hash: receipt.receiptHash,
+      signerPublicKey: receipt.instance.publicKey,
+      documentHash: hashReceiptDocument(receipt),
+    }),
+    options.trustedPostQuantumKeys,
+  );
+  if (postQuantum) checks.push(check('POST_QUANTUM_SIGNATURE', 'Post-quantum co-signature (ML-DSA-44)', postQuantum.ok, postQuantum.message));
+
   // Mandate.
   const chain = attempt(() => verifyMandateChain(receipt.mandate), {
     valid: false,
@@ -356,6 +398,18 @@ export async function verifyReceipt(input: unknown, options: VerifyReceiptOption
         owner.ok,
         owner.ok ? `Signed by the mandate's ${owner.signer.role.toLowerCase()} ${owner.signer.publicKey}` : `Owner approval does not verify: ${owner.reason}`,
       ),
+    );
+  }
+
+  // A seller-signed offer travels inside the signed decision too.
+  const { sellerQuote } = receipt.decision.record;
+  if (sellerQuote !== undefined) {
+    const quote = attempt(
+      () => verifySellerQuote(sellerQuote, receipt.offer, receipt.decision.record.context.evaluatedAt),
+      { ok: false as const, reason: 'seller quote could not be processed' },
+    );
+    checks.push(
+      check('SELLER_QUOTE', 'Seller signed this exact offer', quote.ok, quote.ok ? `Signed by the wallet being paid, ${receipt.offer.payTo}` : `Refused: ${quote.reason}`),
     );
   }
 

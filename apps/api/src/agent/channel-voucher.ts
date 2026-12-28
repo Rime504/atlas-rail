@@ -13,6 +13,7 @@ import {
 } from '@atlas-rail/mandate';
 import { timingSafeEqual } from 'node:crypto';
 import { PrismaOwnerApprovalStore, PrismaVoucherSpendStore, generateUlid, prisma, type VoucherSpendStore } from '@atlas-rail/database';
+import { attestationSigner } from './attestation-signer';
 import { OwnerApprovals, approvalTerms, escalationReason, telegramConfigFromEnv } from './owner-approvals';
 import { DEFAULT_MANDATE_PROGRAM_ID, DevnetKeyring, decodeMandateAccount, findMandatePda } from '@atlas-rail/solana';
 import {
@@ -151,7 +152,7 @@ function gateInstance(): MessageSigner {
   try {
     const keyring = DevnetKeyring.load();
     if (!keyring.publicKey('instance')) throw new Error('missing');
-    return keyring.signer('instance');
+    return attestationSigner(keyring.signer('instance'));
   } catch {
     throw new Error('Gate is down');
   }

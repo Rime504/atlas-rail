@@ -2,7 +2,7 @@
 import { runApprove } from './approve';
 import { runProveTx } from './prove';
 import { runTopUp } from './top-up';
-import { runVerify, runVerifyMandate } from './verify';
+import { readPostQuantumKey, runVerify, runVerifyMandate } from './verify';
 
 const USAGE = `atlas — verify Atlas Rail agent-payment evidence
 
@@ -22,6 +22,8 @@ Options for verify:
   --rpc <url>            Solana devnet RPC (default: $SOLANA_RPC_URL or https://api.devnet.solana.com)
   --offline              Do not contact any RPC; on-chain checks are reported as SKIP
   --trusted-key <pubkey> Pin an Atlas Rail instance key (repeatable). Required unless --untrusted.
+  --trusted-pq-key <key> Require a post-quantum (ML-DSA-44) co-signature by this key: base64, or a file
+                         holding it (repeatable). See docs/post-quantum.md.
   --untrusted            Check the signature against the key in the receipt and label the result untrusted.
   --check-settlement     Also read the settlement transaction and confirm it matches the offer
   --require-anchor       Fail (instead of skip) if the receipt is not yet anchored
@@ -41,6 +43,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const trustedKeys: string[] = [];
+  const trustedPqKeys: string[] = [];
   const positional: string[] = [];
   let rpc: string | null = null;
   let tx: string | null = null;
@@ -72,6 +75,13 @@ async function main(argv: string[]): Promise<number> {
     else if (arg === '--trusted-key') {
       const key = rest[++i];
       if (key) trustedKeys.push(key);
+    } else if (arg === '--trusted-pq-key') {
+      try {
+        trustedPqKeys.push(readPostQuantumKey(rest[++i] ?? ''));
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        return 2;
+      }
     } else if (arg === '--untrusted') untrusted = true;
     else if (arg === '--offline') offline = true;
     else if (arg === '--check-settlement') checkSettlement = true;
@@ -102,7 +112,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === 'verify' && tx) {
-    return runProveTx({ txSignature: tx, rpc, store, trustedKeys, json, color });
+    return runProveTx({ txSignature: tx, rpc, store, trustedKeys, trustedPqKeys, json, color });
   }
 
   const file = positional[0];
@@ -112,7 +122,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === 'verify') {
-    return runVerify({ file, rpc, offline, trustedKeys, untrusted, checkSettlement, requireAnchor, json, color });
+    return runVerify({ file, rpc, offline, trustedKeys, trustedPqKeys, untrusted, checkSettlement, requireAnchor, json, color });
   }
   if (command === 'mandate') {
     return runVerifyMandate(file, color);

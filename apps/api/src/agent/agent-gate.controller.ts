@@ -5,6 +5,7 @@ import {
   AgentServiceError,
   SignedAgentGateRequest,
   delegationLinkSchema,
+  sellerQuoteSchema,
   x402OfferSchema,
 } from '@atlas-rail/mandate';
 import { AuthGuard, RequirePermission } from '../common/auth.guard';
@@ -21,6 +22,7 @@ const gateRequestSchema = z.object({
   approvalId: z.string().max(64).nullable(),
   nonce: z.string().min(1).max(128),
   requestedAt: z.number().int().nonnegative(),
+  sellerQuote: sellerQuoteSchema.optional(),
   agentPublicKey: z.string().min(32).max(44),
   signature: z.string().min(64).max(90),
 });

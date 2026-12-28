@@ -4,6 +4,7 @@ import { GateSimulation } from '../gate';
 import { sha256Hex } from '../crypto';
 import { hashOffer, X402Offer } from '../offer';
 import { NOW, TEST_ORIGIN, signers, testOffer, unsignedTestMandate } from '../testing';
+import { SellerQuote, signSellerQuote } from '../seller-quote';
 import { AgentGateService } from './gate-service';
 import { MandateLifecycleService, effectiveMandateStatus } from './lifecycle';
 import { InMemoryAgentStore } from './memory';
@@ -59,7 +60,7 @@ async function setup() {
   const active = await lifecycle.sign(ORG, draft.mandate.id, { role: 'AGENT', signer: signers.agent, userId: null });
 
   let nonce = 0;
-  const request = async (offerOverrides: Partial<X402Offer> = {}, extra: { approvalId?: string | null; nonce?: string; tx?: string | null } = {}) => {
+  const request = async (offerOverrides: Partial<X402Offer> = {}, extra: { approvalId?: string | null; nonce?: string; tx?: string | null; sellerQuote?: SellerQuote } = {}) => {
     const offer = testOffer(offerOverrides);
     return signGateRequest(
       {
@@ -71,6 +72,7 @@ async function setup() {
         approvalId: extra.approvalId ?? null,
         nonce: extra.nonce ?? `nonce-${++nonce}`,
         requestedAt: now,
+        ...(extra.sellerQuote ? { sellerQuote: extra.sellerQuote } : {}),
       },
       signers.agent,
     );
@@ -639,5 +641,33 @@ describe('gate service — safety properties', () => {
     });
     const outcome = await gate.evaluate(ORG, await t.request({ amount: '10000' }));
     expect(outcome.decision.record.decision).toBe('ALLOW');
+  });
+});
+
+describe('seller-signed offers at the gate', () => {
+  const validity = { issuedAt: NOW - 10, expiresAt: NOW + 60 };
+
+  it('records a valid quote in the signed decision', async () => {
+    const { gate, request } = await setup();
+    const sellerQuote = await signSellerQuote(testOffer(), validity, signers.merchant);
+    const outcome = await gate.evaluate(ORG, await request({}, { sellerQuote }));
+    expect(outcome.decision.record.decision).toBe('ALLOW');
+    expect(outcome.decision.record.sellerQuote).toEqual(sellerQuote);
+    expect(verifyDecisionSignature(outcome.decision).ok).toBe(true);
+  });
+
+  it('refuses a wrong quote before deciding or reserving anything', async () => {
+    const { gate, request, store } = await setup();
+    const sellerQuote = await signSellerQuote(testOffer({ amount: '9999' }), validity, signers.merchant);
+    const signed = await request({}, { sellerQuote });
+    await expect(gate.evaluate(ORG, signed)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(await store.decisions.list(ORG, { limit: 10 })).toEqual([]);
+    expect(await store.spend.totals(signed.mandateId, NOW, 86_400)).toMatchObject({ totalBaseUnits: '0' });
+  });
+
+  it('refuses a quote the agent did not sign for', async () => {
+    const { gate, request } = await setup();
+    const sellerQuote = await signSellerQuote(testOffer(), validity, signers.merchant);
+    await expect(gate.evaluate(ORG, { ...(await request()), sellerQuote })).rejects.toMatchObject({ code: 'BAD_SIGNATURE' });
   });
 });

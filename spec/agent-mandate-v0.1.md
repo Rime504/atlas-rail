@@ -155,7 +155,7 @@ linkHash = SHA-256( JCS({ type: "atlasrail.mandate-link", version: "0.1",
 
 where `previousSignature` is the previous link's signature (`null` for the first). This commits each link to the mandate, its position, its role and its predecessor, so links cannot be reordered, dropped, duplicated or moved between mandates without invalidating every later signature.
 
-**Signature scheme.** Every signature object carries `scheme` next to the key and the signature: delegation links, `decision.instance`, `instance` on gate authorisations and receipts, and owner approvals (§5.1). v0.1 defines one value, `"ed25519"`. A missing `scheme` means `"ed25519"`, so documents written before the field existed still verify. Any other value MUST be rejected. `scheme` is not part of the signed hash in v0.1; a version that adds a second scheme (for example a post-quantum one) will bind it into the hash.
+**Signature scheme.** Every signature object carries `scheme` next to the key and the signature: delegation links, `decision.instance`, `instance` on gate authorisations and receipts, and owner approvals (§5.1). v0.1 defines one value, `"ed25519"`. A missing `scheme` means `"ed25519"`, so documents written before the field existed still verify. Any other value MUST be rejected. `scheme` is not part of the signed hash in v0.1. The optional post-quantum co-signature (§5.2) is a separate field, not a second value of `scheme`.
 
 ### 5.1 Owner-signed approval
 
@@ -176,6 +176,33 @@ Scheme: ed25519
 ```
 
 The text is readable in a wallet's signing prompt, and its first line separates it from every other signature domain. The gate verifies it against the decision's own offer hash, mandate hash and clock; the decision record stores the terms and the signature in `context.approval` (`terms`, `ownerSignature`), so the receipt carries them and any verifier can check them again.
+
+### 5.2 Post-quantum co-signature (optional)
+
+Decision records and receipts MAY carry a second signature by an ML-DSA-44 key (FIPS 204), in `instance.postQuantum`:
+
+```
+{ "scheme": "ml-dsa-44", "publicKey": base64(1312 bytes), "signature": base64(2420 bytes) }
+```
+
+It is made in pure mode with the context string `atlasrail/v0.1/post-quantum`, over these UTF-8 lines joined with `"\n"`, no trailing newline:
+
+```
+<domain>             the Ed25519 signature domain, "atlasrail/v0.1/decision" or "atlasrail/v0.1/receipt"
+<hash>               decisionHash or receiptHash
+<signerPublicKey>    instance.publicKey (base58)
+<documentHash>       decisions: decisionHash; receipts: SHA-256(JCS(receipt without instance and anchor))
+```
+
+`documentHash` covers what `receiptHash` leaves out, notably the mandate's delegation chain.
+
+The Ed25519 signature stays REQUIRED. The co-signature is outside `decisionHash` and `receiptHash`, so existing hashes, anchors and verifiers are unaffected. A verifier that knows this section MUST fail a document whose co-signature is present and does not verify. Its presence is only guaranteed to a verifier that pins the ML-DSA key: with pinned keys, a missing co-signature or one by another key MUST fail. Mandate links, owner approvals and gate authorisations have no co-signature in v0.1.
+
+[`spec/test-vectors/post-quantum-v0.1.json`](test-vectors/post-quantum-v0.1.json) holds a co-signature made by an independent implementation.
+
+### 5.3 Seller quote (optional)
+
+A seller MAY sign its offer with the `offer.payTo` key, under the domain `atlasrail/v0.1/seller-quote`, over `SHA-256(JCS({ type: "atlasrail.seller-quote", version: "0.1", offerHash, issuedAt, expiresAt }))`. It sends the quote in `requirements.extra.atlasQuote`; the agent passes it in the signed gate request as `sellerQuote`. The gate MUST refuse a request whose quote is malformed, expired, for another offer, or not signed by `offer.payTo`. A valid quote is stored in the decision record, so `decisionHash` covers it. A request with no quote is evaluated as before.
 
 ## 6. Verification algorithm
 
@@ -240,7 +267,7 @@ The receipt is then augmented (outside the signed body) with `anchor: { batchId,
 
 ### 8.2 Receipt verification
 
-A verifier SHOULD run, and report individually: schema; recomputed `receiptHash` and all embedded hashes; instance signature (against a *pinned* key); mandate chain; decision signature and hash; decision-matches-scope replay; decision was ALLOW (with approval where applicable); Merkle inclusion; the `anchor_root` transaction is on-chain, signed by the receipt's instance key, and carries the receipt's root, leaf count, header hash, and file hash; the settlement transaction pays `offer.amount` of `offer.asset` to `offer.payTo` and was paid by `mandate.agent.publicKey`. Chain checks that cannot run offline are reported `SKIP`, never silently passed. The `atlas verify` CLI implements this with exit codes 0 (all pass), 1 (any fail) and 2 (unusable input).
+A verifier SHOULD run, and report individually: schema; recomputed `receiptHash` and all embedded hashes; instance signature (against a *pinned* key); the post-quantum co-signature and the seller quote where present or required (§5.2, §5.3); mandate chain; decision signature and hash; decision-matches-scope replay; decision was ALLOW (with approval where applicable); Merkle inclusion; the `anchor_root` transaction is on-chain, signed by the receipt's instance key, and carries the receipt's root, leaf count, header hash, and file hash; the settlement transaction pays `offer.amount` of `offer.asset` to `offer.payTo` and was paid by `mandate.agent.publicKey`. Chain checks that cannot run offline are reported `SKIP`, never silently passed. The `atlas verify` CLI implements this with exit codes 0 (all pass), 1 (any fail) and 2 (unusable input).
 
 ## 9. Security considerations
 

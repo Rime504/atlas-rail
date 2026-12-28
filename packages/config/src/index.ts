@@ -57,6 +57,12 @@ export const envSchema = z.object({
   // Accepted so older env files still parse. Anchoring always uses `anchor_root`.
   ATLAS_ANCHOR_ROOT: envBoolean.default(false),
 
+  // Optional: 64 hex characters. When set, decisions and receipts also get an ML-DSA-44
+  // (post-quantum) co-signature. Use a fresh random seed and keep it secret.
+  ATLAS_INSTANCE_ML_DSA_SEED: z
+    .union([z.literal(''), z.string().regex(/^[0-9a-fA-F]{64}$/, 'must be 64 hex characters')])
+    .optional(),
+
   WEBHOOK_ALLOW_PRIVATE_NETWORKS: envBoolean.default(false),
   WEBHOOK_MAX_ATTEMPTS: z.coerce.number().default(6),
   WEBHOOK_TIMEOUT_MS: z.coerce.number().default(10000),

@@ -9,6 +9,8 @@ export interface ProveTxOptions {
   rpc: string | null;
   store: string | null;
   trustedKeys: string[];
+  /** Base64 ML-DSA-44 keys. When non-empty, a post-quantum co-signature by one of them is required. */
+  trustedPqKeys?: string[];
   json: boolean;
   color: boolean;
 }
@@ -89,6 +91,7 @@ export async function runProveTx(options: ProveTxOptions, deps: ProveTxDeps = {}
       loadReceipt,
       loadMandateState,
       trustedInstanceKeys: options.trustedKeys.length > 0 ? options.trustedKeys : undefined,
+      trustedPostQuantumKeys: options.trustedPqKeys?.length ? options.trustedPqKeys : undefined,
     });
   } catch (error) {
     out(`Could not complete the check: ${error instanceof Error ? error.message : String(error)}`);

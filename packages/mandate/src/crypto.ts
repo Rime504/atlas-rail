@@ -17,14 +17,16 @@ export const SIGNATURE_DOMAIN = {
   agentRequest: 'atlasrail/v0.1/agent-request',
   /** A signed spending-authority answer (pay.sh). */
   authorityAnswer: 'atlasrail/v0.1/authority-answer',
+  /** A seller's signature over the exact offer it made. */
+  sellerQuote: 'atlasrail/v0.1/seller-quote',
 } as const;
 
 export type SignatureDomain = (typeof SIGNATURE_DOMAIN)[keyof typeof SIGNATURE_DOMAIN];
 
 /**
  * The one signature scheme v0.1 uses. Documents record it next to each signature (`scheme`); a missing
- * field means `ed25519`, and any other value is rejected, so a later scheme (for example a
- * post-quantum one) can be added without old verifiers accepting it by mistake.
+ * field means `ed25519`, and any other value is rejected. The optional ML-DSA-44 co-signature is a
+ * separate field next to it (see `post-quantum.ts`), never a replacement for it.
  */
 export const SIGNATURE_SCHEME = 'ed25519' as const;
 export type SignatureScheme = typeof SIGNATURE_SCHEME;
@@ -34,6 +36,15 @@ export interface MessageSigner {
   /** Base58 Ed25519 public key (a Solana address). */
   readonly publicKey: string;
   signMessage(message: Uint8Array): Promise<Uint8Array>;
+  /** When set, decisions and receipts also get a post-quantum co-signature. See `withPostQuantum`. */
+  readonly postQuantum?: PostQuantumSigner;
+}
+
+/** Anything that can produce ML-DSA-44 signatures (FIPS 204, pure mode). */
+export interface PostQuantumSigner {
+  /** Base64 ML-DSA-44 public key. */
+  readonly publicKey: string;
+  signMessage(message: Uint8Array, context: Uint8Array): Promise<Uint8Array>;
 }
 
 export function sha256Bytes(data: Uint8Array | string): Uint8Array {
