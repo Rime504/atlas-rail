@@ -25,6 +25,10 @@ export {
 } from './funder';
 
 export { createAtlasRail } from './sdk-client';
+export { createTestDollars, setupAgent, type Agent, type AgentLimits, type AgentPayment, type AgentServices, type SetupAgentOptions } from './setup-agent';
+export { LocalEd25519Signer, createMandate, hashMandate, signMandate, type AgentMandate } from '@atlas-rail/mandate';
+export { provePayment, verifyReceipt, type BoundReceipt } from '@atlas-rail/receipt';
+export { Web3ChainClient } from '@atlas-rail/solana';
 export { signerAgent, type SignerAgent, type SignerAgentOptions } from './signer-agent';
 export { AtlasRailError } from './sdk-types';
 export type {

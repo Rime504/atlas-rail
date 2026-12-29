@@ -1,22 +1,61 @@
 name: Release
 
+# Publishes a GitHub release with the installable atlasrails.tgz whenever the version in
+# packages/atlasrails/package.json has no release yet. To release: raise that version (and the
+# version in the install links) and merge.
 on:
+  push:
+    branches: [ master ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+
+      - name: Is this version already released?
+        id: version
+        run: |
+          tag="v$(node -p "require('./packages/atlasrails/package.json').version")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" > /dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.new == 'true'
         with:
           node-version: 22
-      - name: Install pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 9.15.0
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Verify Monorepo Build & Tests
-        run: pnpm build && pnpm test
+
+      - uses: pnpm/action-setup@v6
+        if: steps.version.outputs.new == 'true'
+
+      - name: Install the Solana CLI
+        if: steps.version.outputs.new == 'true'
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v4.1.2/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Build the package
+        if: steps.version.outputs.new == 'true'
+        run: pnpm install --frozen-lockfile && pnpm pack:atlasrails
+
+      - name: Install it in an empty folder and make a first payment
+        if: steps.version.outputs.new == 'true'
+        run: pnpm test:package
+
+      - name: Publish the release
+        if: steps.version.outputs.new == 'true'
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" .tmp/package/atlasrails.tgz \
+            --target "$GITHUB_SHA" \
+            --title "atlasrails ${{ steps.version.outputs.tag }}" \
+            --notes "Install and try it: https://github.com/Rime504/atlas-rail/tree/${{ steps.version.outputs.tag }}/packages/atlasrails#readme. Solana Devnet only, not audited."
