@@ -3,31 +3,31 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 
-const AGENT = `import { createAtlasRail, keypairWallet } from 'atlasrails';
+const AGENT = `import { setupAgent } from 'atlasrails';
 
-const atlas = createAtlasRail({
-  apiUrl: process.env.ATLAS_API_URL, // the gate
-  apiToken: process.env.ATLAS_VOUCHER_TOKEN,
-  connection, // Solana devnet
-  wallet: keypairWallet({ path: './payer.json' }),
-  gate, // the key that signs receipts
-  execution: 'autoExecute',
+const agent = await setupAgent({
+  connection, services, // Solana devnet, the gate and the signer
+  owner, approver, receiptKey,
+  mint, payTo, // the one address the agent may pay
+  resources: ['https://shop.example/api/*'],
+  limits: { withoutAsking: 1_000_000n, perPayment: 5_000_000n, perDay: 10_000_000n, total: 20_000_000n },
+  deposit: 10_000_000n,
 });
 
-const result = await atlas.pay({ mandate, channel, recipient, mint, amount: 1000n, resourceUrl, network, expiresAt, mandateAddress });
+const result = await agent.pay({ amount: 500_000n, url: 'https://shop.example/api/report' });
 
 if (result.status === 'paid') console.log('paid, receipt', result.receipt.id);
-else console.log('not allowed:', result.reason);`;
+else console.log('not paid:', result.reason);`;
 
-const BUILD = `git clone https://github.com/Rime504/atlas-rail.git
-cd atlas-rail
-pnpm install
-pnpm --filter atlasrails build
-node scripts/launch-voucher-services.mjs both # the gate and the signer`;
+const INSTALL = `npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+
+npx atlasrails demo # five payments decided, no wallet needed
+npx atlasrails init # writes first-payment.mjs
+node first-payment.mjs`;
 
 const TABS = [
+  { id: 'install', label: 'install and try', note: 'today', code: INSTALL, lang: 'sh' },
   { id: 'agent', label: 'your agent', note: 'pay()', code: AGENT, lang: 'ts' },
-  { id: 'build', label: 'build from the repo', note: 'today', code: BUILD, lang: 'sh' },
 ] as const;
 
 const KEYWORDS = /\b(import|from|const|await|try|catch|if|else|instanceof|new|return)\b/;
@@ -57,7 +57,7 @@ function highlight(code: string, lang: 'ts' | 'sh') {
 }
 
 export function CodeTabs() {
-  const [active, setActive] = useState<(typeof TABS)[number]['id']>('agent');
+  const [active, setActive] = useState<(typeof TABS)[number]['id']>('install');
   const [copied, setCopied] = useState(false);
   const tab = TABS.find((t) => t.id === active)!;
 
@@ -101,7 +101,7 @@ export function CodeTabs() {
         </pre>
       </div>
       <p className="border-t border-line px-5 py-3 text-[12px] text-faint sm:px-6">
-        Devnet only. Build from the repository today; the npm package is coming soon. Setup steps: <span className="font-mono">packages/atlasrails/MANUAL.md</span>.
+        Devnet only. Needs Node 22 or newer. Guide: <a href="https://github.com/Rime504/atlas-rail/tree/master/packages/atlasrails#readme" className="underline underline-offset-2 hover:text-white">atlasrails README</a>.
       </p>
     </div>
   );

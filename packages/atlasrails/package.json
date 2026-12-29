@@ -1,8 +1,8 @@
 {
   "name": "atlasrails",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
-  "description": "Atlas Rail channel payments: staged SDK with gate-first vouchers, settle, distribute, and receipts.",
+  "description": "Rules for what an AI agent may pay, checked before it pays, with a receipt on Solana. Devnet only.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -17,9 +17,24 @@
     "./channel": {
       "types": "./dist/channel-flow.d.ts",
       "default": "./dist/channel-flow.js"
+    },
+    "./local": {
+      "types": "./local.d.ts",
+      "default": "./dist/local.js"
     }
   },
-  "files": ["dist", "payment.mjs", "channel-fund.mjs", "fund.d.ts", "MANUAL.md", "SDK.md"],
+  "files": [
+    "dist",
+    "cli.mjs",
+    "local.d.ts",
+    "payment.mjs",
+    "channel-fund.mjs",
+    "fund.d.ts",
+    "examples",
+    "MANUAL.md",
+    "SDK.md",
+    "!dist/**/*.test.*"
+  ],
   "scripts": {
     "build": "tsc --build",
     "typecheck": "tsc --noEmit",
@@ -39,5 +54,27 @@
     "@types/node": "^22.10.1",
     "rimraf": "^6.0.1",
     "typescript": "^5.7.2"
+  },
+  "bin": {
+    "atlasrails": "./cli.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "payments",
+    "solana",
+    "x402",
+    "spending-limits"
+  ],
+  "homepage": "https://atlasrails.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rime504/atlas-rail.git",
+    "directory": "packages/atlasrails"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

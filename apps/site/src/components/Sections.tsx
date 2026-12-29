@@ -186,17 +186,17 @@ export function Developers() {
             id="dev-title"
             eyebrow="Developers"
             title="One call to pay, with proof."
-            intro="createAtlasRail() connects your agent to the gate. pay() checks the payment against the mandate, pays only if it is allowed, and returns the receipt."
+            intro="setupAgent() sets the rules and the deposit. pay() checks the payment against the mandate, pays only if it is allowed, and returns the receipt."
           />
           <dl className="mt-10 space-y-5 text-[15px]">
             <div>
               <dt className="text-white">Install</dt>
-              <dd className="mt-1 text-muted">Build it from the repository today. The npm package is coming soon.</dd>
+              <dd className="mt-1 text-muted">One command, with nothing to build. The npm registry version is coming soon.</dd>
             </div>
             <div>
               <dt className="text-white">Try it first</dt>
               <dd className="mt-1 text-muted">
-                <span className="font-mono text-[14px] text-white/85">pnpm demo</span> and <span className="font-mono text-[14px] text-white/85">pnpm demo:pay</span> run the whole story on a local Solana validator.
+                <span className="font-mono text-[14px] text-white/85">npx atlasrails demo</span> shows the gate deciding five payments. No wallet, no money, a few seconds.
               </dd>
             </div>
             <div>
