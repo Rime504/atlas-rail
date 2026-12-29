@@ -70,21 +70,48 @@ export function assertAtaFee({ feeLamports, unitsConsumed, ataCount }) {
   if (feeLamports !== expected) throw new Error('Transaction fee does not match the policy');
   if (expected > ATA_FEE_CAP_LAMPORTS) throw new Error('Transaction fee exceeds the cap');
 }
-// shortcut: vaddr equals file offset in this ELF; re-locate the lddw if the program is upgraded
-export const TREASURY_OWNER_OFFSET = 61435;
+/** Owner of the fee token account that `distribute` requires. A constant inside the channel program. */
+export const TREASURY_OWNER = new PublicKey('4zTeC5mVqWLruDexgU2mV66p9t5vCA9JyiZqdGDUspap');
 
+/** File ranges the ELF maps to memory, from its 64-bit little-endian program headers. */
+function loadSegments(elf) {
+  const table = Number(elf.readBigUInt64LE(32));
+  const entrySize = elf.readUInt16LE(54);
+  const count = elf.readUInt16LE(56);
+  const segments = [];
+  for (let i = 0; i < count; i += 1) {
+    const at = table + i * entrySize;
+    if (at + 40 > elf.length) throw new Error('Deployed program data is not an ELF');
+    if (elf.readUInt32LE(at) !== 1) continue; // PT_LOAD
+    segments.push({ offset: Number(elf.readBigUInt64LE(at + 8)), address: elf.readBigUInt64LE(at + 16), size: Number(elf.readBigUInt64LE(at + 32)) });
+  }
+  return segments;
+}
+
+/**
+ * Confirms the deployed program still loads the treasury key this client pays into, and returns it.
+ * The key's position is looked up, not assumed: a program upgrade moves it (24 November 2026 did).
+ * A program that no longer uses this key is refused before anything is sent.
+ */
 export function treasuryOwnerFromElf(elf) {
-  if (elf.length < 4 || elf[0] !== 0x7f || elf[1] !== 0x45 || elf[2] !== 0x4c || elf[3] !== 0x46) {
+  if (elf.length < 64 || elf[0] !== 0x7f || elf[1] !== 0x45 || elf[2] !== 0x4c || elf[3] !== 0x46) {
     throw new Error('Deployed program data is not an ELF');
   }
-  const bytes = elf.subarray(TREASURY_OWNER_OFFSET, TREASURY_OWNER_OFFSET + 32);
-  if (bytes.length !== 32) throw new Error('Treasury owner constant is outside the deployed ELF');
-  const load = Buffer.alloc(8);
-  load[0] = 0x18;
-  load[1] = 0x02;
-  load.writeUInt32LE(TREASURY_OWNER_OFFSET, 4);
-  if (elf.indexOf(load) < 0) throw new Error('Deployed program does not load the treasury owner constant');
-  return new PublicKey(bytes);
+  const bytes = Buffer.from(elf.buffer, elf.byteOffset, elf.length);
+  const segments = loadSegments(bytes);
+  const key = TREASURY_OWNER.toBuffer();
+  for (let at = bytes.indexOf(key); at >= 0; at = bytes.indexOf(key, at + 1)) {
+    const segment = segments.find((s) => at >= s.offset && at + 32 <= s.offset + s.size);
+    if (!segment) continue;
+    const address = Number((segment.address + BigInt(at - segment.offset)) & 0xffffffffn);
+    // `lddw rN, address`: opcode 0x18, a register byte, two zero bytes, then the low 32 address bits.
+    for (let register = 0; register < 10; register += 1) {
+      const load = Buffer.from([0x18, register, 0, 0, 0, 0, 0, 0]);
+      load.writeUInt32LE(address, 4);
+      if (bytes.indexOf(load) >= 0) return TREASURY_OWNER;
+    }
+  }
+  throw new Error('Deployed program does not load the treasury owner constant');
 }
 
 export async function deployedProgramElf(connection) {
