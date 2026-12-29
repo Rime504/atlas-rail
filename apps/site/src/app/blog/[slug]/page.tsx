@@ -61,7 +61,7 @@ export default async function BlogPost({ params }: Props) {
             <a href={FOUNDER.x} target="_blank" rel="author noreferrer" className="link-quiet">
               {FOUNDER.name}
             </a>
-            , {FOUNDER.role.toLowerCase()} of Atlas Rail · <time dateTime={post.date}>{formatDate(post.date)}</time>
+            , {FOUNDER.role} of Atlas Rail · <time dateTime={post.date}>{formatDate(post.date)}</time>
           </p>
           <div className="mt-10 space-y-6 text-[17px] leading-[1.75] text-white/85">
             {post.body.map((text) => (
@@ -80,7 +80,7 @@ export default async function BlogPost({ params }: Props) {
           </ul>
           <aside className="card mt-14 p-6">
             <p className="text-[15px] text-white">
-              Written by {FOUNDER.name}, {FOUNDER.role.toLowerCase()} of Atlas Rail.
+              Written by {FOUNDER.name}, {FOUNDER.role} of Atlas Rail.
             </p>
             <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
               <a href={FOUNDER.x} target="_blank" rel="author noreferrer" className="link-quiet">

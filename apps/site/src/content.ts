@@ -23,7 +23,7 @@ export const X_URL = 'https://x.com/RimeK05';
 /** The founder, credited on the site, in every post and in the structured data search engines read. */
 export const FOUNDER = {
   name: 'Rime Khatib',
-  role: 'Co-founder',
+  role: 'Co-founder & CEO',
   x: X_URL,
   xHandle: '@RimeK05',
   github: 'https://github.com/Rime504',

@@ -356,7 +356,7 @@ export function ShippingNext() {
 const TEAM: { name: string; role: string; links?: { label: string; href: string }[] }[] = [
   {
     name: FOUNDER.name,
-    role: 'Co-founder, lead engineer',
+    role: 'Co-founder & CEO, lead engineer',
     links: [
       { label: `Follow ${FOUNDER.xHandle} on X`, href: FOUNDER.x },
       { label: 'GitHub', href: FOUNDER.github },

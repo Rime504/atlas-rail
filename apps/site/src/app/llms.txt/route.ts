@@ -12,7 +12,7 @@ export function GET() {
 Atlas Rail is spending controls for AI agents and teams paying in stablecoins (USDC) on Solana, including x402 agent payments. The owner signs a mandate (the rules: how much, to whom, how often, and when a human must approve). A gate checks every payment against the mandate before any wallet signs. Each decision gets a signed receipt that anyone can verify on-chain.
 
 Status: live on Solana devnet, open source (Apache 2.0), not yet audited.
-Founder: ${FOUNDER.name}, ${FOUNDER.role.toLowerCase()} (X: ${FOUNDER.x}, GitHub: ${FOUNDER.github})
+Founder: ${FOUNDER.name}, ${FOUNDER.role} (X: ${FOUNDER.x}, GitHub: ${FOUNDER.github})
 
 ## Try it
 - [Playground](${PLAYGROUND}): try to make an agent overspend, no wallet needed
