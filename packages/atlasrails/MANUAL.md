@@ -10,18 +10,17 @@ The channel program id is `CHNLxYvVA28MJP9PrFuDXccuoGXAx7jBacfLEkahyGsX`. The ma
 
 ## Install
 
-From the repo root:
-
 ```bash
-pnpm install
-pnpm --filter atlasrails build
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
 ```
 
-`atlasrails` depends on the other `@atlas-rail/*` workspace packages. Inside this repo, `workspace:*` resolves them. The package is not on npm. A lone `npm install atlasrails` cannot resolve those dependencies until they are published too.
+Node.js 22 or newer. The [README](./README.md) has the shortest path to a first payment: `setupAgent` does the mandate, the channel and the running total for you. This manual covers each step on its own.
 
-Node.js 22 or newer, and pnpm 9.
+To work on the package itself, build it from the repo root with `pnpm install` and `pnpm --filter atlasrails build`. `pnpm pack:atlasrails` makes the installable file.
 
 ## What has to be running
+
+For testing, `npx atlasrails dev` starts the gate and the signer with no database and no `.env`, and prints the settings to use. The rest of this section is the full API from the repo, which keeps spending totals in Postgres.
 
 `pnpm install` does not start a server. A payment that uses the HTTP voucher path needs three addresses. Set them in `.env` or on the call. If one is missing, or nothing is listening, the call throws before a transaction is sent.
 
@@ -45,9 +44,13 @@ ATLAS_API_URL=http://127.0.0.1:3001
 ATLAS_SIGNER_URL=http://127.0.0.1:3012
 ```
 
-`127.0.0.1` works when both processes are on the same machine as the script. Start them from the repo root and leave that command running:
+`127.0.0.1` works when both processes are on the same machine as the script. Copy `.env.example` to `.env`, start Postgres and Redis, build, and start both from the repo root:
 
 ```bash
+cp .env.example .env
+docker compose up -d postgres redis
+pnpm build
+pnpm db:migrate
 node scripts/launch-voucher-services.mjs both
 ```
 

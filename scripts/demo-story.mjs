@@ -226,7 +226,7 @@ try {
   const receipts = [];
   // pay() without its per-payment anchor, so step 5 can anchor all receipts in one batch.
   async function payOnce(amount, resourceUrl, extra = {}) {
-    const asked = await atlas.requestPayment({ ...base, ...extra, amount: total + amount, resourceUrl, expiresAt: Math.floor(Date.now() / 1000) + 1800 });
+    const asked = await atlas.requestPayment({ ...base, amount: total + amount, resourceUrl, expiresAt: Math.floor(Date.now() / 1000) + 1800, ...extra });
     if (asked.status !== 'voucher_ready') return asked;
     for (const stage of [() => atlas.prepareSettlement(asked.paymentId), () => atlas.executeSettlement(asked.paymentId), () => atlas.prepareDistribution(asked.paymentId)]) {
       const r = await stage();
@@ -263,14 +263,15 @@ try {
 
   // ---------- 4. unusual payment ----------
   started = step(4, 'The agent makes an unusual payment: $0.04, inside every limit.');
-  const odd = await payOnce(40_000n, `${API}/report/odd`);
+  const expiresAt = Math.floor(Date.now() / 1000) + 1800; // the approval covers this exact voucher, expiry included
+  const odd = await payOnce(40_000n, `${API}/report/odd`, { expiresAt });
   say(`Flagged by the behaviour check: ${odd.reason ?? odd.message ?? failText(odd)}`);
   let flaggedOk = odd.status === 'denied' && Boolean(odd.approvalId);
   if (flaggedOk) {
     const status = await ownerSigns(odd.approvalId, owner);
     say(`The owner's wallet signed this exact payment → ${status}.`);
     if (status === 'APPROVED') {
-      const paid = await payOnce(40_000n, `${API}/report/odd`, { approvalId: odd.approvalId });
+      const paid = await payOnce(40_000n, `${API}/report/odd`, { approvalId: odd.approvalId, expiresAt });
       flaggedOk = paid.status === 'paid' && paid.receipt.decision.record.context.review?.reason === odd.reason;
       say(paid.status === 'paid' ? `Paid once with the owner's OK. The receipt says why: "${paid.receipt.decision.record.context.review?.reason}"` : `Not paid: ${failText(paid)}`);
     }
