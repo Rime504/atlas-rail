@@ -4,7 +4,7 @@
 
 There are two ways in. `createAtlasRail` is the one to build on. It creates and revokes the on-chain mandate, opens the escrow, asks for a voucher, settles, pays the payee, and refunds the leftover under an execution policy you set. The script helpers (`beginPayment`, `depositUpfront`, `settleChannel`, and the rest) remain for `examples/atlasrails-pay/agent-payment.ts` and the older demo scripts.
 
-The method table, the 20 October Devnet signatures, and the trust boundary are in [SDK.md](./SDK.md).
+Every function, with its arguments and results, is in [REFERENCE.md](./REFERENCE.md). The 20 October Devnet signatures and the trust boundary are in [SDK.md](./SDK.md).
 
 The channel program id is `CHNLxYvVA28MJP9PrFuDXccuoGXAx7jBacfLEkahyGsX`. The mandate program id is `CnGoTE5Bxc8MFGaeK5LDv5uAZ7pNiktMunYy8JZcLY4k`. You do not pass those. Both are already on Devnet. This package does not deploy or upgrade them.
 
@@ -126,6 +126,8 @@ The payee key is required for an immediate refund and for sealing a channel at r
 
 ## Script helpers
 
+**These do not complete a payment today.** See [REFERENCE.md](./REFERENCE.md#script-helpers) for why. Use `setupAgent` or `createAtlasRail`.
+
 Import them from `atlasrails`. Run them in this order, and pass the session from `beginPayment` into every later call. This is the path `examples/atlasrails-pay/agent-payment.ts` uses.
 
 1. `loadEnv({ path })` reads `.env`.
@@ -142,7 +144,7 @@ Import them from `atlasrails`. Run them in this order, and pass the session from
 12. `payPayee(session)` sends the settled amount to the payee. Returns `{ distributeSignature, payeeReceived }`.
 13. `withdrawRemainder(session)` seals with the payee key and sends deposit minus settled back to the payer. Returns `{ withdrawSignature, payerRemainder }`.
 
-`createMandateAndTransfer(payment)` runs steps 5 through 12. It still expects you to have stored the wallet. The example calls the steps itself so you can see each result.
+`createMandateAndTransfer(payment)` runs steps 5 through 13, and stores the wallet from `envFile` first. The example calls the steps itself so you can see each result.
 
 `MandatePayment` is the object those functions take. Amounts are strings. Times, `windowSeconds`, `graceSeconds`, `approvalTtlSeconds`, and `requiredApprovals` are numbers.
 
