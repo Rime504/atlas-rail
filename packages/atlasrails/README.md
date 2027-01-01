@@ -75,4 +75,4 @@ To approve a payment that is waiting: `npx atlasrails approve <id>` shows what y
 - `.atlasrails/` holds test keys. It ignores itself in git.
 - An unusual payment also waits for the owner, even inside the limits: for example one many times bigger than this agent's usual.
 
-More: [MANUAL.md](./MANUAL.md) has every step and option, [SDK.md](./SDK.md) has the method table and the trust boundary. Problems and questions: [open an issue](https://github.com/Rime504/atlas-rail/issues).
+More: [REFERENCE.md](./REFERENCE.md) lists every command and function with its arguments, and has a script that tries them all. [MANUAL.md](./MANUAL.md) has every step and option, [SDK.md](./SDK.md) has the method table and the trust boundary. Problems and questions: [open an issue](https://github.com/Rime504/atlas-rail/issues).

@@ -2,6 +2,11 @@
 
 All notable changes to Atlas Rail will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `packages/atlasrails/REFERENCE.md`: every command and function of the package, with arguments, results and errors, and one script that tries the main ones. `pnpm test:package` runs that script, and a unit test fails when an export or an option is missing from the page.
+
 ## [0.3.1] - 2027-01-01
 
 ### Fixed

@@ -32,6 +32,7 @@
     "fund.d.ts",
     "examples",
     "MANUAL.md",
+    "REFERENCE.md",
     "SDK.md",
     "!dist/**/*.test.*"
   ],
