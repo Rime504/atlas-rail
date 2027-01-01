@@ -28,7 +28,7 @@ Atlas Rail proves the payment was allowed.
 
 **Spending authority for Solana's `pay` tool.** Works today. `pay` asks Atlas Rail before it pays, and pays only if the answer is yes. The hook that lets `pay` ask is still in review in the `pay` project.
 
-**Over-limit or unusual payments.** The payment waits. The owner approves that one payment, once. If nobody approves, nothing is paid.
+**Over-limit or unusual payments.** Normal payments go straight through. Only these wait. The owner approves that one payment, once, and can set what counts as unusual. If nobody approves, nothing is paid.
 
 **Even if the agent's app is hacked.** The agent's key lives in a separate signer, not in the agent's app. It only signs what the rules allow.
 
@@ -43,7 +43,7 @@ npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/d
 npx atlasrails demo
 ```
 
-`demo` takes a few seconds and needs no wallet. The real gate and signer decide five payments: one allowed, one to a stranger refused, one too big that waits for the owner, the same one after the owner signs it, and one after the rules are cancelled.
+`demo` takes a few seconds and needs no wallet. The real gate and signer answer seven times: normal payments go through with no questions, a stranger is refused, an unusual payment and one that is too big wait for the owner, the owner signs one, the agent fails to raise its own limit, and nothing is paid once the rules are cancelled.
 
 Then make a real test payment on Solana Devnet:
 

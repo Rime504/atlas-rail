@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkBehaviour, type PastPayment } from './behaviour';
+import { signedTestMandate } from '@atlas-rail/mandate/testing';
+import { behaviourOptions, checkBehaviour, type PastPayment } from './behaviour';
 
 const seller = 'Seller1111111111111111111111111111111111111';
 const usual = (count: number, amount = 10_000n, start = 1_000): PastPayment[] =>
@@ -32,5 +33,23 @@ describe('behaviour check', () => {
     expect(checkBehaviour(burst, { amount: 10_000n, recipient: seller, at: 5_010 })).toEqual([
       { check: 'BURST', reason: '10 payments in the last 60 seconds, more than usual.' },
     ]);
+  });
+
+  it("uses the owner's own numbers when the rules carry them, and the defaults when they do not", async () => {
+    const mandate = await signedTestMandate();
+    const rules = (unusual: NonNullable<typeof mandate.escalation.unusual>) => behaviourOptions({ ...mandate, escalation: { ...mandate.escalation, unusual } });
+    const big = { amount: 30_000n, recipient: seller, at: 5_000 };
+    expect(checkBehaviour(usual(5), big, behaviourOptions(mandate))).toEqual([]);
+    expect(checkBehaviour(usual(5), big, rules({ timesUsual: 2 })).map((f) => f.check)).toEqual(['UNUSUAL_AMOUNT']);
+
+    const stranger = { amount: 10_000n, recipient: 'Stranger', at: 5_000 };
+    expect(checkBehaviour(usual(5), stranger, behaviourOptions(mandate)).map((f) => f.check)).toEqual(['NEW_RECIPIENT']);
+    expect(checkBehaviour(usual(5), stranger, rules({ newRecipient: false }))).toEqual([]);
+
+    // Two a minute are fine; the third one asks.
+    const earlier = (count: number) => Array.from({ length: count }, (_, i) => ({ amount: 10_000n, recipient: seller, at: 5_000 + i }));
+    const next = { amount: 10_000n, recipient: seller, at: 5_010 };
+    expect(checkBehaviour(earlier(1), next, rules({ paymentsPerMinute: 2 }))).toEqual([]);
+    expect(checkBehaviour(earlier(2), next, rules({ paymentsPerMinute: 2 })).map((f) => f.check)).toEqual(['BURST']);
   });
 });

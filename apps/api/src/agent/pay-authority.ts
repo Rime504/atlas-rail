@@ -20,7 +20,7 @@ import {
 import type { PayOperationRecord, PayOperationStore, VoucherSpendStore } from '@atlas-rail/database';
 import { buildDecisionReceipt, type AuthorityAnswer, type DecisionReceipt } from '@atlas-rail/receipt';
 import { z } from 'zod';
-import { checkBehaviour } from './behaviour';
+import { behaviourOptions, checkBehaviour } from './behaviour';
 import { OwnerApprovals, approvalTerms } from './owner-approvals';
 
 /*
@@ -262,7 +262,7 @@ export class PayAuthority {
       let needsOwner = result.decision === 'ESCALATE' ? 'Needs owner approval.' : null;
       if (result.decision === 'ALLOW' && !approval) {
         const history = (await this.deps.spends.list(mandateHash)).map((row) => ({ amount: BigInt(row.delta), recipient: row.recipient, at: row.createdAt }));
-        const flags = checkBehaviour(history, { amount: BigInt(req.amount_atomic), recipient: req.recipient, at: now });
+        const flags = checkBehaviour(history, { amount: BigInt(req.amount_atomic), recipient: req.recipient, at: now }, behaviourOptions(mandate));
         if (flags.length > 0) needsOwner = `Needs owner approval: ${flags.map((f) => f.reason).join(' ')}`;
       }
       const decisionRecord = buildDecisionRecord({

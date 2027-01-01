@@ -101,6 +101,23 @@ export const mandateScopeSchema = z
   })
   .strict();
 
+/**
+ * What counts as unusual for this agent. A payment that fits every other rule but looks unusual waits
+ * for the owner. Anything left out keeps the gate's default. It is part of the signed rules, so the
+ * agent cannot loosen it.
+ */
+export const mandateUnusualSchema = z
+  .object({
+    /** Ask above this many times the agent's usual payment. Gate default: 5. */
+    timesUsual: z.number().int().min(2).max(1000).optional(),
+    /** Ask above this many payments in one minute. Gate default: 9. */
+    paymentsPerMinute: z.number().int().min(1).max(1000).optional(),
+    /** Ask the first time the agent pays someone new. Gate default: true. */
+    newRecipient: z.boolean().optional(),
+  })
+  .strict();
+export type MandateUnusual = z.infer<typeof mandateUnusualSchema>;
+
 export const mandateEscalationSchema = z
   .object({
     /** Payments strictly above this need a human approval. */
@@ -111,6 +128,8 @@ export const mandateEscalationSchema = z
     resources: z.array(resourcePatternSchema).max(256),
     /** How long an issued approval stays valid before it must be requested again. */
     approvalTtlSeconds: z.number().int().min(30).max(86_400),
+    /** The owner's own idea of unusual. Left out, the gate's defaults apply. */
+    unusual: mandateUnusualSchema.optional(),
   })
   .strict();
 

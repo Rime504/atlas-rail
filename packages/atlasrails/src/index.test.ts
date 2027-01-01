@@ -77,7 +77,6 @@ describe('atlasrails', () => {
       network: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
       payeePath: 'payee.json',
       deniedRecipient: 'denied',
-      ownerSeed: '11'.repeat(32),
       approverSeed: '22'.repeat(32),
       instanceSeed: '33'.repeat(32),
       apiUrl: 'http://127.0.0.1:3001',

@@ -67,7 +67,6 @@ const payment = {
   network: required('ATLAS_NETWORK'),
   payeePath,
   deniedRecipient: required('ATLAS_DENIED_RECIPIENT'),
-  ownerSeed: required('ATLAS_OWNER_SEED'),
   approverSeed: required('ATLAS_APPROVER_SEED'),
   instanceSeed: required('ATLAS_INSTANCE_SEED'),
   apiUrl: required('ATLAS_API_URL'),

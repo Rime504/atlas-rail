@@ -110,9 +110,9 @@ export function HowItWorks() {
           <UserCheck className="h-5 w-5 text-violet" aria-hidden="true" />
         </span>
         <div>
-          <h3 className="text-[18px] font-semibold text-white">Anything unusual goes to a human.</h3>
+          <h3 className="text-[18px] font-semibold text-white">Normal payments go through. Weird ones stop.</h3>
           <p className="mt-1 text-[15px] leading-relaxed text-muted">
-            Above a threshold, or for chosen resources, a person must approve that exact payment.
+            Your agent pays the usual things without asking you. A payment that is not normal for it, or is above your limit, waits until you approve that exact one.
           </p>
         </div>
       </div>
@@ -195,7 +195,7 @@ export function Developers() {
             <div>
               <dt className="text-white">Try it first</dt>
               <dd className="mt-1 text-muted">
-                <span className="font-mono text-[14px] text-white/85">npx atlasrails demo</span> shows the gate deciding five payments. No wallet, no money, a few seconds.
+                <span className="font-mono text-[14px] text-white/85">npx atlasrails demo</span> shows the gate allowing, stopping and refusing payments. No wallet, no money, a few seconds.
               </dd>
             </div>
             <div>

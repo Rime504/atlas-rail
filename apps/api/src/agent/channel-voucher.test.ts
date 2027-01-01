@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { SOLANA_DEVNET_CAIP2, hashMandate, toBase58, verifyEd25519 } from '@atlas-rail/mandate';
-import { NOW, TEST_MINT, TEST_ORIGIN, signedTestMandate, signers } from '@atlas-rail/mandate/testing';
+import { LocalEd25519Signer, SOLANA_DEVNET_CAIP2, hashMandate, signMandate, toBase58, verifyEd25519 } from '@atlas-rail/mandate';
+import { NOW, TEST_MINT, TEST_ORIGIN, signedTestMandate, signers, unsignedTestMandate } from '@atlas-rail/mandate/testing';
 import { GatedSignerAdapter, startSignerService, RunningSignerService } from '@atlas-rail/x402';
 import { InMemoryVoucherSpendStore } from '@atlas-rail/database';
 import { askChannelVoucher, voucherTokenProblem } from './channel-voucher';
@@ -55,9 +55,9 @@ describe('POST /v1/channel-voucher', () => {
       fetch: fetchCounting,
       instance: signers.instance,
       clock: () => NOW,
-      readChannel: async () => ({ payer: signers.facilitator.publicKey, payee: signers.merchant.publicKey, mint: TEST_MINT, settled: 0n }),
+      readChannel: async () => ({ payer: signers.owner.publicKey, payee: signers.merchant.publicKey, mint: TEST_MINT, settled: 0n }),
       spends: new InMemoryVoucherSpendStore(),
-      readMandate: async () => ({ agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
+      readMandate: async () => ({ owner: signers.owner.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
     };
   }
 
@@ -96,11 +96,40 @@ describe('POST /v1/channel-voucher', () => {
     const deps = await rail();
     const revoked = await askChannelVoucher(request(mandate, signers.merchant.publicKey), {
       ...deps,
-      readMandate: async () => ({ agent: signers.agent.publicKey, mint: TEST_MINT, revoked: true, revokedAt: NOW - 10 }),
+      readMandate: async () => ({ owner: signers.owner.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: true, revokedAt: NOW - 10 }),
     });
     expect(revoked.signed).toBe(false);
     const missing = await askChannelVoucher(request(mandate, signers.merchant.publicKey), { ...deps, readMandate: async () => null });
     expect(missing).toEqual({ signed: false, message: 'MandateNotOnChain' });
+    expect(voucherPosts).toBe(0);
+  });
+
+  it('refuses rules the agent wrote for itself: an edited limit, or a new owner it made up', async () => {
+    const deps = await rail();
+    const real = await signedTestMandate();
+    // The same signed rules with a bigger number in them.
+    const edited = { ...real, escalation: { ...real.escalation, thresholdBaseUnits: '5000000' } };
+    const first = await askChannelVoucher(request(edited, signers.merchant.publicKey, { cumulativeAmount: '3000000' }), deps);
+    expect(first).toEqual({ signed: false, message: 'MandateDeniedError' });
+
+    // Whole new rules for the same agent key, correctly signed and on Solana, but by an owner the agent made up.
+    let forged = unsignedTestMandate({ threshold: '5000000' });
+    forged = await signMandate(forged, { role: 'OWNER', signer: new LocalEd25519Signer(new Uint8Array(32).fill(7)) });
+    forged = await signMandate(forged, { role: 'APPROVER', signer: new LocalEd25519Signer(new Uint8Array(32).fill(8)) });
+    forged = await signMandate(forged, { role: 'AGENT', signer: signers.agent });
+    const second = await askChannelVoucher(request(forged, signers.merchant.publicKey, { cumulativeAmount: '3000000' }), deps);
+    expect(second).toEqual({ signed: false, message: 'MandateOwnerIsNotChannelPayer' });
+    expect(voucherPosts).toBe(0);
+  });
+
+  it('returns no signature when the on-chain mandate owner is not the owner in the signed rules', async () => {
+    const mandate = await signedTestMandate();
+    const deps = await rail();
+    const denied = await askChannelVoucher(request(mandate, signers.merchant.publicKey), {
+      ...deps,
+      readMandate: async () => ({ owner: signers.attacker.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
+    });
+    expect(denied).toEqual({ signed: false, message: 'MandateOwnerMismatch' });
     expect(voucherPosts).toBe(0);
   });
 
@@ -130,12 +159,12 @@ describe('POST /v1/channel-voucher', () => {
     const deps = await rail();
     const otherPayee = await askChannelVoucher(request(mandate, signers.merchant.publicKey), {
       ...deps,
-      readChannel: async () => ({ payer: signers.facilitator.publicKey, payee: signers.attacker.publicKey, mint: TEST_MINT, settled: 0n }),
+      readChannel: async () => ({ payer: signers.owner.publicKey, payee: signers.attacker.publicKey, mint: TEST_MINT, settled: 0n }),
     });
     expect(otherPayee).toEqual({ signed: false, message: 'RecipientIsNotChannelPayee' });
     const otherMint = await askChannelVoucher(request(mandate, signers.merchant.publicKey), {
       ...deps,
-      readChannel: async () => ({ payer: signers.facilitator.publicKey, payee: signers.merchant.publicKey, mint: signers.attacker.publicKey, settled: 0n }),
+      readChannel: async () => ({ payer: signers.owner.publicKey, payee: signers.merchant.publicKey, mint: signers.attacker.publicKey, settled: 0n }),
     });
     expect(otherMint).toEqual({ signed: false, message: 'AssetIsNotChannelMint' });
     expect(voucherPosts).toBe(0);

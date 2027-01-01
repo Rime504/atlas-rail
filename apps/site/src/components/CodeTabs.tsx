@@ -21,7 +21,7 @@ else console.log('not paid:', result.reason);`;
 
 const INSTALL = `npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.1/atlasrails.tgz
 
-npx atlasrails demo # five payments decided, no wallet needed
+npx atlasrails demo # see payments allowed and stopped, no wallet needed
 npx atlasrails init # writes first-payment.mjs
 node first-payment.mjs`;
 

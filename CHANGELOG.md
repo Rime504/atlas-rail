@@ -2,6 +2,21 @@
 
 All notable changes to Atlas Rail will be documented in this file.
 
+## [Unreleased]
+
+### Security
+- The voucher gate now refuses rules whose owner is not the wallet that funded the payment channel. Before, an agent with access to its signer could write new rules for itself under a made-up owner and raise its own limit, up to the channel deposit and only to the same seller.
+
+### Added
+- Owners choose what counts as an unusual payment: `escalation.unusual` in the rules, `unusual` in `setupAgent`. Rules without it behave as before.
+- `atlasrails demo` shows an unusual payment waiting for the owner, and an agent failing to raise its own limit.
+
+### Changed
+- In the script helpers the wallet that funds the channel signs as the owner. `ownerSeed` is no longer used.
+
+### Fixed
+- `beginPayment` stopped with `recipient is not defined`.
+
 ## [0.3.1] - 2027-01-01
 
 ### Fixed

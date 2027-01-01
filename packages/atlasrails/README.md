@@ -13,7 +13,7 @@ npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/d
 npx atlasrails demo
 ```
 
-`demo` takes a few seconds and needs no wallet. The real gate and signer decide five payments: one allowed, one to a stranger refused, one too big that waits for the owner, the same one after the owner signs it, and one after the rules are cancelled.
+`demo` takes a few seconds and needs no wallet. The real gate and signer answer seven times: normal payments go through with no questions, a stranger is refused, an unusual payment and one that is too big wait for the owner, the owner signs one, the agent fails to raise its own limit, and nothing is paid once the rules are cancelled.
 
 Then make a real test payment on Solana Devnet:
 
@@ -73,6 +73,7 @@ To approve a payment that is waiting: `npx atlasrails approve <id>` shows what y
 - `bigint: Failed to load bindings, pure JS will be used` is harmless. It comes from a Solana dependency.
 - `--allow-remote=root` lets npm 12 install from a link. npm 12 blocks that by default.
 - `.atlasrails/` holds test keys. It ignores itself in git.
-- An unusual payment also waits for the owner, even inside the limits: for example one many times bigger than this agent's usual.
+- An unusual payment also waits for the owner, even inside the limits. By default that is one above 5 times this agent's usual payment, more than 9 payments in a minute, or the first payment to someone new. Amounts are judged after 3 payments. To choose your own, pass `unusual` to `setupAgent`, for example `unusual: { timesUsual: 3, paymentsPerMinute: 20, newRecipient: true }`.
+- The agent cannot raise its own limit. The gate only accepts rules signed by the wallet that funded the payment channel.
 
 More: [MANUAL.md](./MANUAL.md) has every step and option, [SDK.md](./SDK.md) has the method table and the trust boundary. Problems and questions: [open an issue](https://github.com/Rime504/atlas-rail/issues).

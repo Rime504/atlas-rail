@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Connection, PublicKey, Transaction, TransactionInstruction } from '@solana/web3.js';
 import { createAssociatedTokenAccountIdempotentInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
-import { isMandateAccountActive, loadMandateAccount, DEFAULT_MANDATE_PROGRAM_ID } from '@atlas-rail/solana';
+import { agentMandateSchema, hashMandate, SOLANA_DEVNET_CAIP2 } from '@atlas-rail/mandate';
+import { findMandatePda, isMandateAccountActive, loadMandateAccount, DEFAULT_MANDATE_PROGRAM_ID } from '@atlas-rail/solana';
 import { prepareChannelOpen } from 'atlasrails/fund';
 import {
   PAYMENT_PROGRAM_ID,
@@ -11,6 +12,8 @@ import {
   readCloseState,
 } from 'atlasrails/channel';
 import { VOUCHER_TTL_SECONDS, buildSettleTransaction, voucherExpiryOk, voucherMessage, voucherSignatureOk } from '@/lib/channel-settle';
+import { resourceUrlForVoucher } from '@/lib/mandate-document';
+import { askChannelVoucher } from '@/lib/voucher-gate';
 
 export const runtime = 'nodejs';
 
@@ -69,6 +72,7 @@ export async function POST(req: NextRequest) {
     amount?: string;
     recipient?: string;
     allowedRecipients?: string[];
+    mandate?: unknown;
   };
   const connection = new Connection(RPC, 'confirmed');
   try {
@@ -145,7 +149,7 @@ export async function POST(req: NextRequest) {
     }
 
     if ('agentSecret' in body) {
-      return NextResponse.json({ error: 'Send the voucher signature, not the agent key. The agent key stays in the browser.' }, { status: 400 });
+      return NextResponse.json({ error: 'Send the voucher signature, not the agent key. The agent key stays in the signer.' }, { status: 400 });
     }
     if (body.action !== 'voucher' && body.action !== 'pay') {
       return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
@@ -169,16 +173,44 @@ export async function POST(req: NextRequest) {
     if (!channelInfo) return NextResponse.json({ error: 'Channel is missing' }, { status: 400 });
     const state = readCloseState(channelInfo.data);
     if (state.status !== 0) return NextResponse.json({ error: 'Channel is not open' }, { status: 400 });
+    if (state.payer !== body.owner) return NextResponse.json({ error: 'Owner is not the channel payer' }, { status: 400 });
+    if (account.owner !== body.owner) return NextResponse.json({ error: 'Owner is not the mandate owner' }, { status: 400 });
     if (amount <= state.settled || amount - state.settled > account.maxPerPayment) {
       return NextResponse.json({ error: 'Amount is not above the settled watermark within the per-payment cap' }, { status: 400 });
     }
     if (amount > account.maxTotal) return NextResponse.json({ error: 'Amount exceeds the lifetime cap' }, { status: 400 });
     const now = Math.floor(Date.now() / 1000);
     if (body.action === 'voucher') {
-      // The checks above passed: hand the browser the exact bytes to sign with the agent key it holds.
-      const expiresAt = BigInt(now + VOUCHER_TTL_SECONDS);
-      const message = voucherMessage(body.channel, amount, expiresAt);
-      return NextResponse.json({ message: Buffer.from(message).toString('base64'), expiresAt: expiresAt.toString(), agent: account.agent });
+      const parsed = agentMandateSchema.safeParse(body.mandate);
+      if (!parsed.success) return NextResponse.json({ error: 'A signed mandate is required' }, { status: 400 });
+      const mandate = parsed.data;
+      const mandateHash = hashMandate(mandate);
+      const { address } = findMandatePda(DEFAULT_MANDATE_PROGRAM_ID, Buffer.from(mandateHash, 'hex'));
+      if (address !== body.mandatePda) {
+        return NextResponse.json({ error: 'Mandate hash does not match the on-chain account' }, { status: 400 });
+      }
+      const expiresAt = now + VOUCHER_TTL_SECONDS;
+      // The API runs askChannelVoucher, including checkBehaviour. This process does not sign.
+      const answer = await askChannelVoucher({
+        mandate,
+        channelId: body.channel,
+        cumulativeAmount: body.amount,
+        expiresAt,
+        recipient: body.recipient,
+        resourceUrl: resourceUrlForVoucher(mandate.scope.allowedResources),
+        asset: state.mint,
+        network: SOLANA_DEVNET_CAIP2,
+        feePayer: body.owner,
+      });
+      if (!answer.signed) {
+        return NextResponse.json({ error: answer.reason ?? answer.message ?? 'MandateDeniedError' }, { status: 400 });
+      }
+      return NextResponse.json({
+        message: answer.messageBase64,
+        signature: answer.signatureBase64,
+        expiresAt: expiresAt.toString(),
+        agent: account.agent,
+      });
     }
     if (!body.voucherSignature || !body.expiresAt) {
       return NextResponse.json({ error: 'voucher signature and expiry are required' }, { status: 400 });

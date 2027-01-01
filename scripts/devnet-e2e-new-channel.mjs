@@ -171,7 +171,6 @@ function paymentFields(env, now = Math.floor(Date.now() / 1000)) {
     network: env.ATLAS_NETWORK || 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1',
     payeePath: env.ATLAS_PAYEE_KEY_PATH || join(root, '.demo', 'atlasrails-payee.json'),
     deniedRecipient: env.ATLAS_DENIED_RECIPIENT || Keypair.generate().publicKey.toBase58(),
-    ownerSeed: env.ATLAS_OWNER_SEED,
     approverSeed: env.ATLAS_APPROVER_SEED,
     instanceSeed: env.ATLAS_INSTANCE_SEED,
     apiUrl: env.ATLAS_API_URL || 'http://127.0.0.1:3001',
@@ -181,7 +180,7 @@ function paymentFields(env, now = Math.floor(Date.now() / 1000)) {
 }
 
 export function buildE2eSession(env = loadDotEnv(), state = loadState()) {
-  for (const key of ['ATLAS_OWNER_SEED', 'ATLAS_APPROVER_SEED', 'ATLAS_INSTANCE_SEED']) {
+  for (const key of ['ATLAS_APPROVER_SEED', 'ATLAS_INSTANCE_SEED']) {
     if (!env[key]) throw new Error(`${key} is required`);
   }
   process.env.ATLAS_ALLOW_MOCK_SIGNER = 'true';
@@ -211,7 +210,7 @@ export function buildE2eSession(env = loadDotEnv(), state = loadState()) {
     payer,
     recipient: { publicKey: new PublicKey(E2E_PAYEE) },
     instance: new LocalEd25519Signer(seedBytes(fields.instanceSeed, 'instanceSeed')),
-    owner: new LocalEd25519Signer(seedBytes(fields.ownerSeed, 'ownerSeed')),
+    owner: new LocalEd25519Signer(payer.secretKey.slice(0, 32)), // the channel payer is the owner
     approver: new LocalEd25519Signer(seedBytes(fields.approverSeed, 'approverSeed')),
     mandateId,
     nonce: state.nonce ?? randomBytes(16).toString('hex'),

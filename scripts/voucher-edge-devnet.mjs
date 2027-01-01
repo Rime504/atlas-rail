@@ -239,9 +239,10 @@ async function main() {
   const health = await fetch(`${apiUrl()}/health/live`);
   if (!health.ok) throw new Error('Atlas Rail API is down');
 
-  const ownerSigner = new LocalEd25519Signer(seed('channel-owner'));
+  // The gate takes the owner to be whoever funds the channel.
+  const ownerSigner = new LocalEd25519Signer(payer.secretKey.slice(0, 32));
   const approverSigner = new LocalEd25519Signer(seed('channel-approver'));
-  const owner = Keypair.fromSeed(seed('channel-owner'));
+  const owner = payer;
   const approver = Keypair.fromSeed(seed('channel-approver'));
   const keyring = DevnetKeyring.load();
   const instance = keyring.signer('instance');

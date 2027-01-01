@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const HELP = `atlasrails: rules for what an AI agent may pay. Solana Devnet only.
 
-  atlasrails demo            See it decide 5 payments. No wallet, no money, a few seconds.
+  atlasrails demo            See payments allowed, stopped and refused. No wallet, no money, a few seconds.
   atlasrails init            Write first-payment.mjs here: a first Devnet payment you can edit.
   atlasrails dev             Run the gate and the signer on this machine, for your own agent.
   atlasrails approve <id>    Sign one payment that is waiting for the owner.

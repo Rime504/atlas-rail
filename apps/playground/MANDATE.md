@@ -11,9 +11,13 @@ The browser never imports `@atlas-rail/solana` (that package reads `fs`). Transa
 
 - `POST /api/mandate/prepare` for `create_mandate` and `revoke_mandate`
 - `GET /api/mandate/account?address=` to decode the account after confirmation
+- `POST /api/mandate/agent` to mint the voucher agent key and to ask the signer to accept the mandate and co-sign `create_mandate`
+- `POST /api/mandate/channel` for escrow open, pay, and refund. Pay asks `POST /v1/channel-voucher`, which runs `askChannelVoucher` and `checkBehaviour`. The gate returns a voucher signature only when the payment is allowed.
 
 Public config only: Devnet RPC `https://api.devnet.solana.com`, the program id above, and the Devnet USDC mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`. Do not put signer tokens or voucher secrets in client env.
 
-`create_mandate` needs three distinct signers. Phantom is the owner and pays the fee. The page generates the approver and agent keys in the session and can download those secret files. It does not ask for a seed phrase. Recipients, resource URLs, and the label are in the JSON export under `off_chain`. The program does not store them. The gate enforces them.
+The playground server needs `ATLAS_API_URL`, `ATLAS_VOUCHER_TOKEN`, and `ATLAS_SIGNER_URL`. `ATLAS_SIGNER_TOKEN` is required when the signer asks for one. A missing value fails the pay; the page does not sign a voucher itself.
+
+`create_mandate` needs three distinct signers. Phantom is the owner and pays the fee. Phantom also signs the off-chain OWNER link. The page generates the approver key in the session and can download that secret file. The agent key is minted by the signer for the mandate id and never enters the browser. The on-chain PDA seed is `hashMandate` of that signed document. Recipients, resource URLs, and the label are in the signed mandate and in the JSON export. The program does not store them. The gate enforces them.
 
 A confirmed Devnet create, escrow deposit, deny, allow, settle, and anchor from the package is recorded in `reports/devnet-mandate-package-2026-10-20.json`.

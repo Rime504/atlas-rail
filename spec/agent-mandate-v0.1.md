@@ -75,7 +75,12 @@ The two are complementary, not competing, and nothing here renames or repurposes
     "thresholdBaseUnits": "1000000",          // above this a human must approve
     "approverRoles": ["OWNER", "ADMIN", "APPROVER"],
     "resources": ["http://localhost:4402/inference/*"], // reachable only with approval
-    "approvalTtlSeconds": 900
+    "approvalTtlSeconds": 900,
+    "unusual": {                              // optional, as is every field in it
+      "timesUsual": 5,                        // ask above this many times the agent's usual payment
+      "paymentsPerMinute": 9,                 // ask above this many payments in one minute
+      "newRecipient": true                    // ask the first time the agent pays someone new
+    }
   },
   "notBefore": 1799996400, "expiresAt": 1800259200,
   "nonce": "<32 hex chars>",
@@ -84,6 +89,8 @@ The two are complementary, not competing, and nothing here renames or repurposes
 ```
 
 Refinements a verifier MUST enforce: `maxPerPayment ≤ maxPerWindow ≤ maxTotal`; `thresholdBaseUnits ≤ maxPerPayment`; `notBefore < expiresAt`; `limits.mint ∈ allowedAssets`; every address is valid base58 of 32 bytes; `requiredApprovals ≥ 1`; for every entry in `priceLimits`, `hardMaxBaseUnits ≥ expectedPriceBaseUnits` and `hardMaxBaseUnits ≥` the tolerated ceiling defined in §3.4. Unknown fields are rejected (the schema is closed) so that a signature can never cover fields a verifier ignores.
+
+`escalation.unusual` only ever adds a human approval. It never allows a payment that another rule denies. It depends on the agent's payment history, so the gate operator applies it and it is not one of the numbered rules in §7. A mandate without it keeps its hash, and the gate uses its own defaults.
 
 ### 3.2 Delegation chain
 

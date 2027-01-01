@@ -22,6 +22,7 @@ export interface InjectedProvider {
   connect: () => Promise<{ publicKey: { toBase58(): string } }>;
   disconnect: () => Promise<void>;
   signTransaction?: <T extends WalletTransaction>(transaction: T) => Promise<T>;
+  signMessage?: (message: Uint8Array, display?: string) => Promise<{ signature: Uint8Array }>;
 }
 
 export interface FundSigner {

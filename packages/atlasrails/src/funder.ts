@@ -108,7 +108,6 @@ const PAYMENT_FIELDS = [
   'network',
   'payeePath',
   'deniedRecipient',
-  'ownerSeed',
   'approverSeed',
   'instanceSeed',
   'apiUrl',
@@ -140,7 +139,8 @@ export interface MandatePayment {
   network: string;
   payeePath: string;
   deniedRecipient: string;
-  ownerSeed: string;
+  /** @deprecated Not used. The wallet that funds the channel signs as the owner. */
+  ownerSeed?: string;
   approverSeed: string;
   instanceSeed: string;
   apiUrl: string;

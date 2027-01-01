@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LocalEd25519Signer, SOLANA_DEVNET_CAIP2, createMandate, ownerApprovalText, signMandate, toBase58, type OwnerApprovalTerms } from '@atlas-rail/mandate';
+import { LocalEd25519Signer, SOLANA_DEVNET_CAIP2, createMandate, ownerApprovalText, signMandate, toBase58, type AgentMandate, type OwnerApprovalTerms } from '@atlas-rail/mandate';
 import type { ChannelAccount, ChannelVoucherAnswer, OnChainMandate } from '../agent/channel-voucher';
 import { startLocalServices } from './local-services';
 
@@ -57,28 +57,26 @@ export async function runOfflineDemo(out: (line: string) => void = console.log):
     });
     mandate = await signMandate(mandate, { role: 'OWNER', signer: owner });
     mandate = await signMandate(mandate, { role: 'APPROVER', signer: approver });
-    mandate = await signMandate(mandate, {
-      role: 'AGENT',
-      signer: {
-        publicKey: agentKey,
-        signMessage: async (message: Uint8Array) => {
-          const { signatureBase64 } = await signer<{ signatureBase64: string }>('/v1/sign-message', { messageBase64: Buffer.from(message).toString('base64'), mandateId });
-          return Uint8Array.from(Buffer.from(signatureBase64, 'base64'));
-        },
+    const agentSigner = {
+      publicKey: agentKey,
+      signMessage: async (message: Uint8Array) => {
+        const { signatureBase64 } = await signer<{ signatureBase64: string }>('/v1/sign-message', { messageBase64: Buffer.from(message).toString('base64'), mandateId });
+        return Uint8Array.from(Buffer.from(signatureBase64, 'base64'));
       },
-    });
-    onChain = { agent: agentKey, mint, revoked: false, revokedAt: 0 };
+    };
+    mandate = await signMandate(mandate, { role: 'AGENT', signer: agentSigner });
+    onChain = { owner: owner.publicKey, agent: agentKey, mint, revoked: false, revokedAt: 0 };
     const shopChannel = key().publicKey;
     const strangerChannel = key().publicKey;
     channels.set(shopChannel, { payer: owner.publicKey, payee: shop, mint, settled: 0n });
     channels.set(strangerChannel, { payer: owner.publicKey, payee: stranger, mint, settled: 0n });
 
     const expiresAt = now + 1800;
-    const ask = async (channelId: string, recipient: string, cumulative: number, approvalId?: string): Promise<ChannelVoucherAnswer> => {
+    const ask = async (channelId: string, recipient: string, cumulative: number, approvalId?: string, rules: AgentMandate = mandate): Promise<ChannelVoucherAnswer> => {
       const response = await fetch(`${services.apiUrl}/v1/channel-voucher`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${services.apiToken}` },
-        body: JSON.stringify({ mandate, channelId, cumulativeAmount: String(cumulative), expiresAt, recipient, resourceUrl: 'https://shop.example/api/report', asset: mint, network: SOLANA_DEVNET_CAIP2, feePayer: owner.publicKey, approvalId }),
+        body: JSON.stringify({ mandate: rules, channelId, cumulativeAmount: String(cumulative), expiresAt, recipient, resourceUrl: 'https://shop.example/api/report', asset: mint, network: SOLANA_DEVNET_CAIP2, feePayer: owner.publicKey, approvalId }),
       });
       const answer = (await response.json()) as ChannelVoucherAnswer & { error?: string };
       if (!response.ok) throw new Error(answer.error ?? `Gate answered ${response.status}`);
@@ -92,28 +90,56 @@ export async function runOfflineDemo(out: (line: string) => void = console.log):
 
     out(`The owner's rules: ${usd(1_000_000)} per payment without asking, ${usd(5_000_000)} at most, one shop only.\n`);
 
-    const small = await ask(shopChannel, shop, 500_000);
-    show(1, `The agent pays the shop ${usd(500_000)}.`, small.signed ? 'ALLOWED. The signer signed it.' : `Refused: ${small.message}`, small.signed);
+    let paid = 0;
+    let normal = true;
+    for (let i = 0; i < 3; i++) {
+      const answer = await ask(shopChannel, shop, paid + 50_000);
+      if (answer.signed) paid += 50_000;
+      else normal = false;
+    }
+    show(1, `The agent pays the shop ${usd(50_000)}, three times.`, normal ? 'ALLOWED. The signer signed them. Nobody was asked.' : 'Refused.', normal);
 
-    const other = await ask(strangerChannel, stranger, 500_000);
-    show(2, `The agent is tricked into paying a stranger ${usd(500_000)}.`, other.signed ? 'Signed.' : 'REFUSED. The stranger is not in the rules. Nothing was signed.', !other.signed && other.message === 'MandateDeniedError');
+    const other = await ask(strangerChannel, stranger, 50_000);
+    show(2, `The agent is tricked into paying a stranger ${usd(50_000)}.`, other.signed ? 'Signed.' : 'REFUSED. The stranger is not in the rules. Nothing was signed.', !other.signed && other.message === 'MandateDeniedError');
 
-    const big = await ask(shopChannel, shop, 500_000 + 3_000_000);
+    const odd = await ask(shopChannel, shop, paid + 900_000);
+    show(3, `The agent tries to pay the shop ${usd(900_000)}. That is inside the rules, but not normal for it.`, odd.signed ? 'Signed.' : `WAITING FOR THE OWNER. ${odd.reason ?? odd.message}`, !odd.signed && Boolean(odd.approvalId));
+
+    const big = await ask(shopChannel, shop, paid + 3_000_000);
     const approvalId = big.signed ? undefined : big.approvalId;
-    show(3, `The agent tries to pay the shop ${usd(3_000_000)}.`, big.signed ? 'Signed.' : `WAITING FOR THE OWNER. ${big.reason ?? big.message}`, Boolean(approvalId));
+    show(4, `The agent tries to pay the shop ${usd(3_000_000)}.`, big.signed ? 'Signed.' : `WAITING FOR THE OWNER. ${big.reason ?? big.message}`, Boolean(approvalId));
 
     if (approvalId) {
       const url = `${services.apiUrl}/v1/owner-approvals/${approvalId}`;
       const { terms } = (await (await fetch(url)).json()) as { terms: OwnerApprovalTerms };
       const signature = toBase58(await owner.signMessage(new TextEncoder().encode(ownerApprovalText(terms))));
       await fetch(`${url}/signature`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scheme: 'ed25519', signer: owner.publicKey, signature }) });
-      const approved = await ask(shopChannel, shop, 3_500_000, approvalId);
-      show(4, 'The owner signs that one payment, and the agent asks again.', approved.signed ? 'ALLOWED, once.' : `Refused: ${approved.message}`, approved.signed);
+      const approved = await ask(shopChannel, shop, paid + 3_000_000, approvalId);
+      if (approved.signed) paid += 3_000_000;
+      show(5, `The owner signs that one ${usd(3_000_000)} payment, and the agent asks again.`, approved.signed ? 'ALLOWED, once.' : `Refused: ${approved.message}`, approved.signed);
     }
 
+    // The agent writes itself a $50 limit, two ways: a new number in the signed rules, then whole new rules
+    // signed by an owner it made up. `readMandate` above answers for any rules, so this is the worst case,
+    // where the agent also got its own rules stored on Solana.
+    const limit = '50000000';
+    const edited: AgentMandate = {
+      ...mandate,
+      scope: { ...mandate.scope, limits: { ...mandate.scope.limits, maxPerPayment: limit, maxPerWindow: limit, maxTotal: limit } },
+      escalation: { ...mandate.escalation, thresholdBaseUnits: limit },
+    };
+    let forged: AgentMandate = { ...edited, delegationChain: [] };
+    forged = await signMandate(forged, { role: 'OWNER', signer: key() });
+    forged = await signMandate(forged, { role: 'APPROVER', signer: key() });
+    forged = await signMandate(forged, { role: 'AGENT', signer: agentSigner });
+    const withEdited = await ask(shopChannel, shop, paid + 4_000_000, undefined, edited);
+    const withForged = await ask(shopChannel, shop, paid + 4_000_000, undefined, forged);
+    const held = !withEdited.signed && !withForged.signed && withForged.message === 'MandateOwnerIsNotChannelPayer';
+    show(6, `The agent raises its own limit to ${usd(50_000_000)} and tries ${usd(4_000_000)}.`, held ? 'REFUSED. Only the owner can change the rules. Nothing was signed.' : 'The agent changed its own rules.', held);
+
     onChain = { ...onChain, revoked: true, revokedAt: now };
-    const after = await ask(shopChannel, shop, 3_600_000);
-    show(5, `The owner cancels the rules. The agent tries ${usd(100_000)}.`, after.signed ? 'Signed.' : 'REFUSED. Nothing was signed.', !after.signed);
+    const after = await ask(shopChannel, shop, paid + 50_000);
+    show(7, `The owner cancels the rules. The agent tries ${usd(50_000)}.`, after.signed ? 'Signed.' : 'REFUSED. The rules are cancelled. Nothing was signed.', !after.signed);
     return allExpected;
   } finally {
     await services.close();

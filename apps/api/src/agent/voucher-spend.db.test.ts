@@ -81,8 +81,8 @@ function apiProcess(db: PrismaClient, now = NOW) {
     instance: signers.instance,
     clock: () => now,
     spends: new PrismaVoucherSpendStore(db),
-    readChannel: async () => ({ payer: signers.facilitator.publicKey, payee: signers.merchant.publicKey, mint: TEST_MINT, settled: 0n }),
-    readMandate: async () => ({ agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
+    readChannel: async () => ({ payer: signers.owner.publicKey, payee: signers.merchant.publicKey, mint: TEST_MINT, settled: 0n }),
+    readMandate: async () => ({ owner: signers.owner.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
   };
 }
 
