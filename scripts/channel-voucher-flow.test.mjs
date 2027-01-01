@@ -65,6 +65,23 @@ test('the settled voucher is requested from the Atlas Rail API', () => {
   assert.ok(anchorMain.includes('askAtlasRail('));
 });
 
+test('devnet scripts sign and register the channel payer as mandate owner', () => {
+  const edgeSrc = readFileSync(join(scripts, 'voucher-edge-devnet.mjs'), 'utf8');
+  assert.equal(edgeSrc.includes("Keypair.fromSeed(seed('channel-owner'))"), false);
+  assert.ok(edgeSrc.includes('const owner = payer'));
+  assert.ok(edgeSrc.includes("new LocalEd25519Signer(payer.secretKey.slice(0, 32))"));
+  assert.ok(edgeSrc.includes("if (owner.publicKey.toBase58() !== ownerSigner.publicKey) throw new Error('Owner key mismatch')"));
+  assert.ok(edgeSrc.includes('owner: owner.publicKey.toBase58()'));
+  assert.ok(edgeSrc.includes('createTx.sign([owner, approver, agentWallet])'));
+  assert.equal(anchorSrc.includes("Keypair.fromSeed(seed('channel-owner'))"), false);
+  assert.ok(anchorSrc.includes('const owner = feePayer'));
+  assert.ok(anchorSrc.includes("new LocalEd25519Signer(feePayer.secretKey.slice(0, 32))"));
+  assert.ok(anchorSrc.includes("if (owner.publicKey.toBase58() !== ownerKey.publicKey) throw new Error('Owner key mismatch')"));
+  assert.ok(anchorSrc.includes('owner: owner.publicKey.toBase58()'));
+  assert.ok(anchorSrc.includes('createTx.sign([owner, approver, agent])'));
+  assert.equal(anchorSrc.includes('toPubkey: owner.publicKey'), false);
+});
+
 test('treasury owner is found wherever the deployed program keeps it', async () => {
   const { TREASURY_OWNER, treasuryOwnerFromElf } = await import('../packages/atlasrails/channel-fund.mjs');
   // One PT_LOAD segment, with the key at `at` and an lddw that loads its address.

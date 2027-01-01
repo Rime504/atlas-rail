@@ -119,13 +119,15 @@ async function anchorSettled(settlement) {
   const settledMandate = settlement.receipt?.mandate;
   if (!settledMandate?.id || !settledMandate.nonce || !settledMandate.agent?.publicKey) throw new Error('Devnet report has no mandate');
   // The gate takes the owner to be whoever funds the channel.
-  const ownerKey = new LocalEd25519Signer(loadFeePayer().secretKey.slice(0, 32));
+  const feePayer = loadFeePayer();
+  const ownerKey = new LocalEd25519Signer(feePayer.secretKey.slice(0, 32));
   const approverKey = new LocalEd25519Signer(seed('channel-approver'));
   const instanceKey = new LocalEd25519Signer(seed('channel-instance'));
-  const owner = Keypair.fromSeed(seed('channel-owner'));
+  const owner = feePayer;
   const approver = Keypair.fromSeed(seed('channel-approver'));
   const agent = voucherKeypair(settledMandate.id);
   const instance = new DevnetKeypairSigner(seed('channel-instance'));
+  if (owner.publicKey.toBase58() !== ownerKey.publicKey) throw new Error('Owner key mismatch');
   if (approver.publicKey.toBase58() !== approverKey.publicKey) throw new Error('Approver key mismatch');
   if (instance.publicKey !== instanceKey.publicKey) throw new Error('Instance key mismatch');
   if (agent.publicKey.toBase58() !== settledMandate.agent.publicKey) throw new Error('Voucher signer is not the mandate agent');
@@ -177,10 +179,8 @@ async function anchorSettled(settlement) {
   if (receipt.response?.bodySha256 !== messageHash) throw new Error('Receipt body does not match the settled voucher');
   if (hashMandate(mandate) !== receipt.hashes.mandateHash) throw new Error('Rebuilt mandate does not match the settled receipt');
 
-  const feePayer = loadFeePayer();
   if (feePayer.publicKey.toBase58() !== channel.payer) throw new Error('Fee payer is not the channel payer');
   const fund = new Transaction().add(
-    SystemProgram.transfer({ fromPubkey: feePayer.publicKey, toPubkey: owner.publicKey, lamports: FUND_LAMPORTS }),
     SystemProgram.transfer({ fromPubkey: feePayer.publicKey, toPubkey: new PublicKey(instance.publicKey), lamports: FUND_LAMPORTS }),
   );
   await sendAndConfirmTransaction(connection, fund, [feePayer]);

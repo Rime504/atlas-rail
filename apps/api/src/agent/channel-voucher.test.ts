@@ -110,7 +110,7 @@ describe('POST /v1/channel-voucher', () => {
     // The same signed rules with a bigger number in them.
     const edited = { ...real, escalation: { ...real.escalation, thresholdBaseUnits: '5000000' } };
     const first = await askChannelVoucher(request(edited, signers.merchant.publicKey, { cumulativeAmount: '3000000' }), deps);
-    expect(first).toMatchObject({ signed: false });
+    expect(first).toEqual({ signed: false, message: 'MandateDeniedError' });
 
     // Whole new rules for the same agent key, correctly signed and on Solana, but by an owner the agent made up.
     let forged = unsignedTestMandate({ threshold: '5000000' });
