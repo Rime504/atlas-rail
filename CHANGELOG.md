@@ -19,6 +19,8 @@ All notable changes to Atlas Rail will be documented in this file.
 Draft proposal, devnet only, not audited. See `spec/agent-mandate-v0.1.md` and `docs/security/threat-model.md`.
 
 ### Added
+- Optional post-quantum co-signatures: decisions and receipts can carry an ML-DSA-44 (FIPS 204) signature next to the Ed25519 one. Off unless `ATLAS_INSTANCE_ML_DSA_SEED` is set. `atlas verify --trusted-pq-key` requires it. Existing receipts, hashes and verifiers are unaffected. See `docs/post-quantum.md`.
+- Optional seller-signed offers: the wallet being paid signs the exact offer, the gate refuses a wrong quote, and the signed decision keeps a valid one. See `docs/seller-quotes.md`.
 - `atlasrails`: `createAtlasRail` creates and revokes an on-chain mandate, opens an escrow, requests a voucher, settles and distributes under `prepareOnly`, `requireApproval`, or `autoExecute`, and refunds the leftover. With the payee key, revoke seals the channel immediately. The script helpers still run deposit, voucher, settle, pay, and withdraw from caller fields. Manual: `packages/atlasrails/MANUAL.md`. Methods: `packages/atlasrails/SDK.md`. Example: `examples/atlasrails-pay/agent-payment.ts`.
 - Playground `/mandate`: Phantom creates the mandate, then opens, pays, and refunds on Devnet. Grace on that page is at least 900 seconds.
 - `@atlas-rail/mandate`: RFC 8785 JCS canonicalization, Ed25519 delegation-chain mandates, the Policy Gate (`evaluateGate`: ALLOW/DENY/ESCALATE across 14 ordered rules with per-rule evidence), signed decision records, gate authorizations bound to a transaction message hash, revocation.

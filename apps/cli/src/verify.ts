@@ -1,5 +1,5 @@
 import { readFileSync } from 'fs';
-import { verifyMandateChain } from '@atlas-rail/mandate';
+import { isPostQuantumPublicKey, verifyMandateChain } from '@atlas-rail/mandate';
 import { DECISION_RECEIPT_TYPE, ReceiptCheck, ReceiptVerification, verifyDecisionReceipt, verifyReceipt } from '@atlas-rail/receipt';
 import { Web3ChainClient } from '@atlas-rail/solana';
 
@@ -8,12 +8,27 @@ export interface VerifyCliOptions {
   rpc: string | null;
   offline: boolean;
   trustedKeys: string[];
+  /** Base64 ML-DSA-44 keys. When non-empty, a post-quantum co-signature by one of them is required. */
+  trustedPqKeys?: string[];
   /** Explicit diagnostic verification. Ignored when trustedKeys is non-empty. */
   untrusted?: boolean;
   checkSettlement: boolean;
   requireAnchor: boolean;
   json: boolean;
   color: boolean;
+}
+
+/** `--trusted-pq-key` takes the base64 key itself or a file holding it (the key is 1,752 characters). */
+export function readPostQuantumKey(value: string): string {
+  if (isPostQuantumPublicKey(value)) return value;
+  let text: string;
+  try {
+    text = readFileSync(value, 'utf8').trim();
+  } catch {
+    throw new Error('--trusted-pq-key is neither a base64 ML-DSA-44 public key nor a readable file');
+  }
+  if (!isPostQuantumPublicKey(text)) throw new Error(`${value} does not hold a base64 ML-DSA-44 public key`);
+  return text;
 }
 
 const useColor = (enabled: boolean) => ({
@@ -76,12 +91,14 @@ export async function runVerify(options: VerifyCliOptions, out: (line: string) =
     }
   }
 
+  const trustedPostQuantumKeys = options.trustedPqKeys?.length ? options.trustedPqKeys : undefined;
   // pay.sh decision receipts (allow or deny, no settlement) have their own checks. They need a pinned key.
   const result = (document as { type?: unknown } | null)?.type === DECISION_RECEIPT_TYPE
-    ? await verifyDecisionReceipt(document, { chain, trustedInstanceKeys: options.trustedKeys, requireAnchor: options.requireAnchor })
+    ? await verifyDecisionReceipt(document, { chain, trustedInstanceKeys: options.trustedKeys, trustedPostQuantumKeys, requireAnchor: options.requireAnchor })
     : await verifyReceipt(document, {
         chain,
         trustedInstanceKeys: options.trustedKeys.length > 0 ? options.trustedKeys : undefined,
+        trustedPostQuantumKeys,
         untrusted: options.untrusted,
         checkSettlementOnChain: options.checkSettlement && chain !== null,
         requireAnchor: options.requireAnchor,

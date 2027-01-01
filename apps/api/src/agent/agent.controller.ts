@@ -18,6 +18,7 @@ import { prisma } from '@atlas-rail/database';
 import {
   AgentServiceError,
   ApprovalState,
+  POST_QUANTUM_SCHEME,
   SOLANA_DEVNET_CAIP2,
   addressSchema,
   approverRoleSchema,
@@ -73,7 +74,13 @@ export class AgentController {
   @RequirePermission('mandate:read')
   @ApiOperation({ summary: 'Atlas Rail instance attestation key and network (pin this key when verifying receipts)' })
   instance() {
-    return { publicKey: this.agent.instanceSigner.publicKey, network: SOLANA_DEVNET_CAIP2, environment: 'DEVNET_ONLY' };
+    const postQuantum = this.agent.attestation.postQuantum;
+    return {
+      publicKey: this.agent.instanceSigner.publicKey,
+      ...(postQuantum ? { postQuantum: { scheme: POST_QUANTUM_SCHEME, publicKey: postQuantum.publicKey } } : {}),
+      network: SOLANA_DEVNET_CAIP2,
+      environment: 'DEVNET_ONLY',
+    };
   }
 
   /* ---- mandates ------------------------------------------------------------------------------ */
@@ -408,9 +415,12 @@ export class AgentController {
   async verifyStoredReceipt(@Req() req: any, @Param('receiptId') receiptId: string) {
     const row = await this.agent.receipts.get(req.user.organizationId, receiptId);
     if (!row) throw new AgentServiceError('NOT_FOUND', 'Receipt not found');
+    // Receipts issued before the post-quantum key was set have no co-signature; one that has it is pinned.
+    const postQuantum = this.agent.attestation.postQuantum;
     return verifyReceipt(row.receipt, {
       chain: this.agent.chain,
       trustedInstanceKeys: [this.agent.instanceSigner.publicKey],
+      trustedPostQuantumKeys: postQuantum && row.receipt.instance.postQuantum ? [postQuantum.publicKey] : undefined,
       checkSettlementOnChain: true,
     });
   }

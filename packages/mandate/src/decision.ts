@@ -9,6 +9,8 @@ import {
   verifyDomainHash,
 } from './crypto';
 import { JsonValue, canonicalize } from './jcs';
+import { PostQuantumSignature, checkPostQuantum, signPostQuantum } from './post-quantum';
+import { SellerQuote } from './seller-quote';
 import {
   DecisionKind,
   GateApproval,
@@ -40,6 +42,8 @@ export interface AgentGateRequestBody {
   /** Client-chosen, unique per request. Makes the gate idempotent and defeats replay. */
   nonce: string;
   requestedAt: number;
+  /** The seller's signature over `offer`, when it gave one. The gate refuses a request whose quote is wrong. */
+  sellerQuote?: SellerQuote;
 }
 
 export interface SignedAgentGateRequest extends AgentGateRequestBody {
@@ -104,13 +108,15 @@ export interface DecisionRecord {
   reason: string;
   context: DecisionContextSnapshot;
   request: { nonce: string; requestedAt: number; requestHash: string; agentPublicKey: string } | null;
+  /** Present only when the seller signed the offer. Checked by the gate before the decision was made. */
+  sellerQuote?: SellerQuote;
 }
 
 export interface SignedDecision {
   record: DecisionRecord;
   decisionHash: string;
   /** `scheme` missing means `ed25519`. Not part of `decisionHash`. */
-  instance: { publicKey: string; signature: string; scheme?: SignatureScheme };
+  instance: { publicKey: string; signature: string; scheme?: SignatureScheme; postQuantum?: PostQuantumSignature };
 }
 
 export function contextToSnapshot(context: GateContext): DecisionContextSnapshot {
@@ -146,6 +152,7 @@ export interface BuildDecisionRecordInput {
   result: GateResult;
   context: GateContext;
   request: DecisionRecord['request'];
+  sellerQuote?: SellerQuote;
 }
 
 export function buildDecisionRecord(input: BuildDecisionRecordInput): DecisionRecord {
@@ -168,6 +175,7 @@ export function buildDecisionRecord(input: BuildDecisionRecordInput): DecisionRe
     reason: result.reason,
     context: contextToSnapshot(input.context),
     request: input.request,
+    ...(input.sellerQuote ? { sellerQuote: input.sellerQuote } : {}),
   };
 }
 
@@ -178,10 +186,21 @@ export function hashDecisionRecord(record: DecisionRecord): string {
 export async function signDecision(record: DecisionRecord, instanceSigner: MessageSigner): Promise<SignedDecision> {
   const decisionHash = hashDecisionRecord(record);
   const signature = await signDomainHash(instanceSigner, SIGNATURE_DOMAIN.decision, decisionHash);
-  return { record, decisionHash, instance: { publicKey: instanceSigner.publicKey, signature, scheme: SIGNATURE_SCHEME } };
+  // `decisionHash` already covers the whole record, so it is the document hash too.
+  const postQuantum = await signPostQuantum(instanceSigner, { domain: SIGNATURE_DOMAIN.decision, hash: decisionHash, documentHash: decisionHash });
+  return {
+    record,
+    decisionHash,
+    instance: { publicKey: instanceSigner.publicKey, signature, scheme: SIGNATURE_SCHEME, ...(postQuantum ? { postQuantum } : {}) },
+  };
 }
 
-export function verifyDecisionSignature(signed: SignedDecision): VerificationCheck {
+export interface VerifyDecisionSignatureOptions {
+  /** Base64 ML-DSA-44 keys. When set, a post-quantum co-signature by one of them is required. */
+  trustedPostQuantumKeys?: readonly string[];
+}
+
+export function verifyDecisionSignature(signed: SignedDecision, options: VerifyDecisionSignatureOptions = {}): VerificationCheck {
   const recomputed = hashDecisionRecord(signed.record);
   if (recomputed !== signed.decisionHash) {
     return { id: 'DECISION_HASH', ok: false, message: 'Decision record does not match its recorded hash' };
@@ -195,6 +214,19 @@ export function verifyDecisionSignature(signed: SignedDecision): VerificationChe
     signed.decisionHash,
     signed.instance.signature,
   );
+  const postQuantum = checkPostQuantum(
+    signed.instance.postQuantum,
+    () => ({
+      domain: SIGNATURE_DOMAIN.decision,
+      hash: signed.decisionHash,
+      signerPublicKey: signed.instance.publicKey,
+      documentHash: signed.decisionHash,
+    }),
+    options.trustedPostQuantumKeys,
+  );
+  if (ok && postQuantum && !postQuantum.ok) {
+    return { id: 'DECISION_SIGNATURE', ok: false, message: postQuantum.message };
+  }
   return {
     id: 'DECISION_SIGNATURE',
     ok,

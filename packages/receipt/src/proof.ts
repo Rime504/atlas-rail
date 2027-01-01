@@ -47,6 +47,8 @@ export interface ProvePaymentOptions {
   /** Reads the mandate's on-chain registry account by mandate hash (hex); null if it isn't registered. */
   loadMandateState?: (mandateHashHex: string) => Promise<OnchainMandateState | null>;
   trustedInstanceKeys?: readonly string[];
+  /** Passed through to `verifyReceipt`: when set, a post-quantum co-signature by one of these keys is required. */
+  trustedPostQuantumKeys?: readonly string[];
   /** Passed through to `verifyReceipt`. A proof of permission leaves this unset. */
   untrusted?: boolean;
   programId?: string;
@@ -84,6 +86,7 @@ export async function provePayment(txSignature: string, options: ProvePaymentOpt
     chain: options.chain,
     requireAnchor: true,
     trustedInstanceKeys: options.trustedInstanceKeys,
+    trustedPostQuantumKeys: options.trustedPostQuantumKeys,
     untrusted: options.untrusted,
     programId: options.programId,
   });
@@ -162,7 +165,11 @@ export interface BlockedAttemptProof {
   } | null;
 }
 
-export function proveBlockedAttempt(input: unknown, trustedInstanceKeys?: readonly string[]): BlockedAttemptProof {
+export function proveBlockedAttempt(
+  input: unknown,
+  trustedInstanceKeys?: readonly string[],
+  trustedPostQuantumKeys?: readonly string[],
+): BlockedAttemptProof {
   const candidate = input as Partial<BlockedAttemptRecord> | null;
   if (!candidate || typeof candidate !== 'object' || !candidate.mandate || !candidate.decision?.record) {
     return { verdict: 'INVALID', reason: 'Not a blocked-attempt record (expected a mandate and a signed decision).', checks: [], facts: null };
@@ -171,7 +178,7 @@ export function proveBlockedAttempt(input: unknown, trustedInstanceKeys?: readon
   const chain = verifyMandateChain(mandate);
   const checks = [
     { id: 'MANDATE_CHAIN', ok: chain.valid, message: chain.valid ? 'Owner, approver and agent signatures on the mandate all verify' : chain.errors.join('; ') },
-    verifyDecisionSignature(decision),
+    verifyDecisionSignature(decision, { trustedPostQuantumKeys }),
     verifyDecisionMatchesScope(mandate, decision),
     { id: 'DECISION_DENIED', ok: decision.record.decision === 'DENY', message: `Gate decision was ${decision.record.decision}` },
   ];

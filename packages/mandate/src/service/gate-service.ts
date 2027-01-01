@@ -11,6 +11,7 @@ import {
 import { GateApproval, GateContext, GateResult, GateSimulation, evaluateGate } from '../gate';
 import { MessageSigner } from '../crypto';
 import { hashOffer } from '../offer';
+import { verifySellerQuote } from '../seller-quote';
 import {
   AgentEventSink,
   AgentServiceError,
@@ -126,6 +127,13 @@ export class AgentGateService {
     const mandate = record.mandate;
     const offer = request.offer;
 
+    // Optional, but never ignored when wrong: a quote that does not match means the offer the agent
+    // brings is not the one the seller made.
+    if (request.sellerQuote !== undefined) {
+      const quote = verifySellerQuote(request.sellerQuote, offer, now);
+      if (!quote.ok) throw new AgentServiceError('INVALID_INPUT', `Refused: ${quote.reason}`);
+    }
+
     const approvalRecord = request.approvalId ? await store.approvals.get(organizationId, request.approvalId) : null;
     const approval = this.toGateApproval(approvalRecord, record, now);
 
@@ -182,6 +190,7 @@ export class AgentGateService {
       result,
       context,
       request: { nonce: request.nonce, requestedAt: request.requestedAt, requestHash, agentPublicKey: request.agentPublicKey },
+      sellerQuote: request.sellerQuote,
     });
     const signed = await signDecision(decisionRecord, this.deps.instanceSigner);
 

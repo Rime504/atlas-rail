@@ -34,6 +34,7 @@
     "@atlas-rail/domain": "workspace:*",
     "@noble/curves": "^1.9.7",
     "@noble/hashes": "^1.8.0",
+    "@noble/post-quantum": "0.4.1",
     "@scure/base": "^1.2.6",
     "zod": "^3.23.8",
     "zod-to-json-schema": "^3.24.6"
@@ -44,7 +45,7 @@
     "fast-check": "^4.1.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.12"
   },
   "repository": {
     "type": "git",

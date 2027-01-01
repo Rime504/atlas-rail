@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { agentMandateSchema, type AgentMandate } from '@atlas-rail/mandate';
 import { PrismaDecisionReceiptStore, PrismaPayOperationStore, PrismaVoucherSpendStore, generateUlid, prisma } from '@atlas-rail/database';
 import { DevnetKeyring } from '@atlas-rail/solana';
+import { attestationSigner } from './attestation-signer';
 import { defaultApprovals, readMandateAccount } from './channel-voucher';
 import { PayAuthority, type PayCaller } from './pay-authority';
 
@@ -42,7 +43,7 @@ export function defaultPayAuthority(): PayAuthority {
     if (!keyring.publicKey('instance')) throw new Error('Gate key is missing');
     authority = new PayAuthority({
       callers: callersFromFile(),
-      instance: keyring.signer('instance'),
+      instance: attestationSigner(keyring.signer('instance')),
       spends: new PrismaVoucherSpendStore(prisma),
       operations: new PrismaPayOperationStore(prisma),
       saveReceipt: (receipt) => decisionReceipts().insert(receipt),

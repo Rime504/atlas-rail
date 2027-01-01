@@ -7,6 +7,7 @@ import {
   AgentServiceError,
   MandateLifecycleService,
   MandateRecord,
+  MessageSigner,
   StoredDecision,
   effectiveMandateStatus,
   verifyMandateChain,
@@ -26,6 +27,7 @@ import {
   isMandateAccountActive,
 } from '@atlas-rail/solana';
 import { QueueService } from '../common/queue.service';
+import { attestationSigner } from './attestation-signer';
 import { AGENT_CHAIN, AGENT_KEYRING } from './agent.tokens';
 
 /**
@@ -82,6 +84,8 @@ export class AgentFacade {
   readonly store = new PrismaAgentStore(prisma);
   readonly receipts = new PrismaReceiptStore(prisma);
   readonly instanceSigner: DevnetKeypairSigner;
+  /** `instanceSigner`, plus the post-quantum key when one is configured. Signs decisions and receipts. */
+  readonly attestation: MessageSigner;
   readonly gate: AgentGateService;
   readonly lifecycle: MandateLifecycleService;
   readonly receiptService: ReceiptService;
@@ -93,13 +97,14 @@ export class AgentFacade {
     private readonly queue: QueueService,
   ) {
     this.instanceSigner = keyring.signer('instance');
+    this.attestation = attestationSigner(this.instanceSigner);
     const clock = nowSeconds;
     const newId = (prefix: string) => generateUlid(prefix);
     const notify = (event: AgentEvent) => this.dispatch(event);
 
     this.gate = new AgentGateService({
       store: this.store,
-      instanceSigner: this.instanceSigner,
+      instanceSigner: this.attestation,
       simulator: new ChainPaymentSimulator(chain),
       paymentLookup: new ChainPaymentOutcomeLookup(chain),
       clock,
@@ -113,7 +118,7 @@ export class AgentFacade {
       store: this.store,
       receipts: this.receipts,
       chain,
-      instanceSigner: this.instanceSigner,
+      instanceSigner: this.attestation,
       clock,
       newId,
       notify,
