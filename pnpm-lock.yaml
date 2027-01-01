@@ -214,15 +214,6 @@ importers:
 
   apps/mcp:
     dependencies:
-      '@atlas-rail/agent':
-        specifier: workspace:*
-        version: link:../../packages/agent
-      '@atlas-rail/mandate':
-        specifier: workspace:*
-        version: link:../../packages/mandate
-      '@atlas-rail/solana':
-        specifier: workspace:*
-        version: link:../../packages/solana
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.1
         version: 1.32.1(zod@4.5.4)

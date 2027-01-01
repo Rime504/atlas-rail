@@ -92,3 +92,73 @@ test('the first payment: allowed, stopped, approved, and proven', async () => {
     await validator.stop();
   }
 });
+
+test('an assistant pays through MCP, and only the owner can let a big payment through', async () => {
+  const validator = await startLocalValidator();
+  const env = { ...process.env, ATLAS_GENESIS: validator.genesis, SOLANA_RPC_URL: validator.rpcUrl };
+  const bin = join(dir, 'node_modules', 'atlasrails', 'cli.mjs');
+  const mcp = spawn(process.execPath, [bin, 'mcp', '--dir', join(dir, '.atlasrails')], { cwd: tmpdir(), env });
+  let owner;
+  try {
+    // A plain MCP client: one JSON message per line.
+    const waiting = new Map();
+    let rest = '';
+    mcp.stdout.on('data', (chunk) => {
+      const lines = (rest + chunk).split('\n');
+      rest = lines.pop();
+      for (const line of lines) {
+        const message = JSON.parse(line); // throws if anything but MCP reaches stdout
+        waiting.get(message.id)?.(message.result);
+      }
+    });
+    let id = 0;
+    const ask = (method, params) => new Promise((resolve) => {
+      waiting.set(++id, resolve);
+      mcp.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    });
+    const tool = async (name, args = {}) => (await ask('tools/call', { name, arguments: args })).content[0].text;
+    await ask('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    mcp.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
+
+    const url = 'https://shop.example/api/report';
+    assert.match(await tool('pay', { amount_usd: '0.50', url }), /not running, so nothing was paid/);
+
+    const { init } = createRequire(join(dir, 'package.json'))('atlasrails');
+    const { publicKey } = init({ path: join(dir, '.atlasrails', 'owner.json') });
+    await fetch(validator.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'requestAirdrop', params: [publicKey, 1_000_000_000] }) });
+    owner = spawn(process.execPath, [bin, 'agent'], { cwd: dir, env });
+    let seen = '';
+    owner.stdout.on('data', (chunk) => { seen += chunk; });
+    owner.stderr.on('data', (chunk) => { seen += chunk; });
+    while (!seen.includes('Ready.')) {
+      assert.equal(owner.exitCode, null, seen);
+      await new Promise((r) => setTimeout(r, 200));
+    }
+
+    assert.match(await tool('spending_rules'), /Up to \$1\.00 per payment without asking/);
+    const paid = await tool('pay', { amount_usd: '0.50', url });
+    console.log(paid);
+    assert.match(paid, /^PAID \$0\.50/);
+    assert.match(await tool('pay', { amount_usd: '0.50', url: 'https://evil.example/' }), /^NOT PAID\. REFUSED/);
+    assert.match(await tool('pay', { amount_usd: '6', url }), /^NOT PAID[\s\S]*maxPerPayment/);
+
+    const big = await tool('pay', { amount_usd: '3', url });
+    console.log(big);
+    assert.match(big, /^NOT PAID\. WAITING FOR THE OWNER/);
+    const approval_id = /own_\w+/.exec(big)[0];
+    assert.match(await tool('pay', { amount_usd: '3', url, approval_id }), /^NOT PAID/, 'the assistant cannot approve itself');
+    const signed = await run('npx', ['atlasrails', 'approve', approval_id, '--yes']);
+    assert.equal(signed.code, 0, signed.output);
+    assert.match(await tool('pay', { amount_usd: '3', url, approval_id }), /^PAID \$3\.00/);
+    assert.doesNotMatch(await tool('pay', { amount_usd: '3', url, approval_id }), /^PAID/, 'one signature, one payment');
+
+    owner.kill('SIGTERM');
+    await new Promise((r) => owner.once('exit', r));
+    assert.ok(!existsSync(join(dir, '.atlasrails', 'agent.json')));
+    assert.match(await tool('pay', { amount_usd: '0.50', url }), /nothing was paid/);
+  } finally {
+    mcp.kill();
+    owner?.kill('SIGKILL');
+    await validator.stop();
+  }
+});
