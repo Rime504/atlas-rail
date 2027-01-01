@@ -61,7 +61,7 @@ await atlas.requestPayment({
 });
 ```
 
-`requireOnChainMandate` defaults to true. A payment that omits `mandateAddress` is rejected. A missing, revoked, inactive, wrong-agent, wrong-mint, or over-cap account fails before a voucher is requested, and settlement checks the same account again before it broadcasts. Pass `requireOnChainMandate: false` only when there is no on-chain mandate.
+`requireOnChainMandate` defaults to true. A payment that omits `mandateAddress` is rejected. A missing, revoked, inactive, wrong-agent, wrong-mint, or over-cap account fails before a voucher is requested. So does an account created for a different mandate: its stored hash must be `hashMandate(mandate)` and its address the PDA for that hash. Settlement checks the same account again before it broadcasts. Pass `requireOnChainMandate: false` only when there is no on-chain mandate.
 
 Pass `agent` and `gate` keypairs to `createAtlasRail` to sign vouchers in process. The HTTP API is not called on that path. Omit both to keep using the voucher API.
 

@@ -63,14 +63,22 @@ export function assertMandateActiveForPayment(loaded: LoadMandateResult): void {
 }
 
 /**
- * Cross-checks a payment intent against the authoritative on-chain account.
+ * Cross-checks a payment intent against the authoritative on-chain account. `mandateHash` is
+ * `hashMandate(mandate)` of the off-chain mandate being paid under: the account must store that hash
+ * and sit at the PDA derived from it, so another mandate with the same agent and mint is refused.
  * Recipients/resources are not on-chain — the gate still enforces those from the off-chain mandate.
  * Payment-channels settlement does not read this account.
  */
 export function assertPaymentAgainstOnChainMandate(
   loaded: LoadMandateResult,
-  intent: { agentPublicKey: string; mint: string; deltaAmount: bigint },
+  intent: { mandateHash: string; agentPublicKey: string; mint: string; deltaAmount: bigint },
 ): void {
+  if (loaded.account.mandateHash !== intent.mandateHash) {
+    throw new Error('On-chain mandate hash does not match the mandate for this payment');
+  }
+  if (loaded.address !== findMandatePda(loaded.programId, Buffer.from(intent.mandateHash, 'hex')).address) {
+    throw new Error('Mandate address is not the PDA for this mandate');
+  }
   assertMandateActiveForPayment(loaded);
   if (loaded.account.agent !== intent.agentPublicKey) {
     throw new Error('On-chain mandate agent does not match the voucher agent');

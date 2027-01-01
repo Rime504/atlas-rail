@@ -193,7 +193,7 @@ const atlas = createAtlasRail({
 
 `createAtlasRail` and `requestPayment` never broadcast by themselves. `submit: true` on `createMandate`, `revokeMandate`, `anchorRoot`, `openChannel`, and `refundRemainder` does broadcast, including when the policy is `prepareOnly`.
 
-`requireOnChainMandate` defaults to true. `requestPayment` and settlement then require `mandateAddress`. The client loads that PDA and refuses a missing, revoked, inactive, wrong-agent, wrong-mint, or over-cap account before it asks for a voucher, and it checks again before it broadcasts a settlement. Pass `requireOnChainMandate: false` only when there is no on-chain mandate.
+`requireOnChainMandate` defaults to true. `requestPayment` and settlement then require `mandateAddress`. The client loads that PDA and refuses a missing, revoked, inactive, wrong-agent, wrong-mint, or over-cap account, or one created for a different mandate, before it asks for a voucher, and it checks again before it broadcasts a settlement. Pass `requireOnChainMandate: false` only when there is no on-chain mandate.
 
 ### Create the mandate
 

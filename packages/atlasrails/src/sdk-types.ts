@@ -56,7 +56,8 @@ export interface AtlasRailConfig {
   fetch?: typeof fetch;
   /**
    * Defaults to true. Every `requestPayment` and settlement must include `mandateAddress`.
-   * The SDK loads that PDA and refuses a missing, revoked, inactive, or over-cap account.
+   * The SDK loads that PDA and refuses a missing, revoked, inactive, or over-cap account,
+   * and one that was not created for this exact mandate.
    * Pass false only when the caller has no on-chain mandate.
    */
   requireOnChainMandate?: boolean;

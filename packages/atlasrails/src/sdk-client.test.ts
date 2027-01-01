@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Keypair, PublicKey, Transaction } from '@solana/web3.js';
 import { encodeVoucherMessage } from '@atlas-rail/x402';
-import { LocalEd25519Signer, fromBase58 } from '@atlas-rail/mandate';
+import { LocalEd25519Signer, SOLANA_DEVNET_CAIP2, createMandate, fromBase58, hashMandate, signMandate, type AgentMandate } from '@atlas-rail/mandate';
+import { DEFAULT_MANDATE_PROGRAM_ID, findMandatePda } from '@atlas-rail/solana';
+import { messageSigner } from './local-voucher';
 import { createAtlasRail } from './sdk-client';
 import { verifyEd25519 } from './sdk-crypto';
 import { AtlasRailError } from './sdk-types';
@@ -210,5 +212,141 @@ describe('sdk denial path (mocked API)', () => {
       expect(result.error.broadcast).toBe(false);
       expect(result.error.fundsMayHaveMoved).toBe(false);
     }
+  });
+});
+
+describe('the on-chain mandate must be the mandate being paid under', () => {
+  const CHANNEL_PROGRAM = new PublicKey('CHNLxYvVA28MJP9PrFuDXccuoGXAx7jBacfLEkahyGsX');
+  const now = Math.floor(Date.now() / 1000);
+
+  // The client loads payment.mjs through `new Function('return import(...)')`, which Vitest cannot run.
+  beforeEach(() => {
+    vi.stubGlobal('Function', function () {
+      return (href: string) => import(/* @vite-ignore */ href);
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function mandateAccountData(mandate: AgentMandate, keys: { owner: PublicKey; approver: PublicKey; agent: PublicKey; gate: PublicKey; mint: PublicKey }): Buffer {
+    const u64 = (value: bigint) => {
+      const out = Buffer.alloc(8);
+      out.writeBigUInt64LE(value);
+      return out;
+    };
+    return Buffer.concat([
+      Buffer.from([113, 216, 98, 159, 185, 63, 55, 18]),
+      Buffer.from(hashMandate(mandate), 'hex'),
+      ...[keys.owner, keys.approver, keys.agent, keys.gate, keys.mint].map((key) => key.toBuffer()),
+      // maxPerPayment, maxPerWindow, windowSeconds, maxTotal, escalationThreshold, notBefore, expiresAt, createdAt
+      ...[1000n, 100_000n, 3600n, 100_000n, 1000n, BigInt(now - 60), BigInt(now + 3600), BigInt(now)].map(u64),
+      Buffer.alloc(1 + 8 + 32 + 8), // revoked, revokedAt, revokedBy, nextRootSeq
+      Buffer.from([255]),
+    ]);
+  }
+
+  async function setup() {
+    const [payer, approver, agent, gate] = [Keypair.generate(), Keypair.generate(), Keypair.generate(), Keypair.generate()];
+    const payee = Keypair.generate().publicKey;
+    const mint = Keypair.generate().publicKey;
+    const channel = Keypair.generate().publicKey;
+    const resourceUrl = 'http://localhost/research';
+
+    const signed = async (id: string) => {
+      let mandate = createMandate({
+        id,
+        issuer: { organizationId: 'org_test', name: 'Binding test' },
+        agent: { publicKey: agent.publicKey.toBase58(), label: 'Agent' },
+        delegation: { requiredApprovals: 1 },
+        scope: {
+          allowedNetworks: [SOLANA_DEVNET_CAIP2],
+          allowedAssets: [mint.toBase58()],
+          allowedPayTo: [payee.toBase58()],
+          allowedResources: [resourceUrl],
+          limits: { mint: mint.toBase58(), maxPerPayment: '1000', maxPerWindow: '100000', windowSeconds: 3600, maxTotal: '100000' },
+          priceLimits: [],
+        },
+        escalation: { thresholdBaseUnits: '1000', approverRoles: ['OWNER'], resources: [], approvalTtlSeconds: 600 },
+        notBefore: now - 60,
+        expiresAt: now + 3600,
+      });
+      mandate = await signMandate(mandate, { role: 'OWNER', signer: messageSigner(payer, 'owner') });
+      mandate = await signMandate(mandate, { role: 'APPROVER', signer: messageSigner(approver, 'approver') });
+      return signMandate(mandate, { role: 'AGENT', signer: messageSigner(agent, 'agent') });
+    };
+    const mandate = await signed('mnd_BINDINGTEST0000000001');
+    const other = await signed('mnd_BINDINGTEST0000000002');
+    const pda = (m: AgentMandate) => findMandatePda(DEFAULT_MANDATE_PROGRAM_ID, Buffer.from(hashMandate(m), 'hex')).address;
+
+    const channelData = Buffer.alloc(256);
+    channelData.writeBigUInt64LE(10_000n, 12);
+    payer.publicKey.toBuffer().copy(channelData, 88);
+    payee.toBuffer().copy(channelData, 120);
+    agent.publicKey.toBuffer().copy(channelData, 152);
+    mint.toBuffer().copy(channelData, 184);
+
+    const keys = { owner: payer.publicKey, approver: approver.publicKey, agent: agent.publicKey, gate: gate.publicKey, mint };
+    const accounts = new Map([
+      [channel.toBase58(), { owner: CHANNEL_PROGRAM, data: channelData }],
+      ...[mandate, other].map((m) => [pda(m), { owner: new PublicKey(DEFAULT_MANDATE_PROGRAM_ID), data: mandateAccountData(m, keys) }] as const),
+    ]);
+    const sendRawTransaction = vi.fn(async () => {
+      throw new Error('broadcast reached');
+    });
+    const atlas = createAtlasRail({
+      apiUrl: 'http://api.test',
+      connection: {
+        getGenesisHash: async () => DEVNET_GENESIS,
+        getAccountInfo: async (key: PublicKey) => accounts.get(key.toBase58()) ?? null,
+        getLatestBlockhash: async () => ({ blockhash: Keypair.generate().publicKey.toBase58(), lastValidBlockHeight: 1 }),
+        getFeeForMessage: async () => ({ value: 5000 }),
+        simulateTransaction: async () => ({ value: { err: null, logs: [] } }),
+        sendRawTransaction,
+      } as never,
+      wallet: {
+        publicKey: payer.publicKey.toBase58(),
+        async signTransaction(tx: Transaction) {
+          tx.partialSign(payer);
+          return tx;
+        },
+      },
+      execution: 'autoExecute',
+      agent,
+      gate,
+    });
+    const request = {
+      mandate,
+      channel: channel.toBase58(),
+      recipient: payee.toBase58(),
+      mint: mint.toBase58(),
+      amount: 500n,
+      resourceUrl,
+      network: SOLANA_DEVNET_CAIP2,
+      expiresAt: now + 600,
+      mandateAddress: pda(mandate),
+    };
+    return { atlas, request, otherAddress: pda(other), sendRawTransaction };
+  }
+
+  it('asks for a voucher with its own account, and refuses another live mandate for the same agent and mint', async () => {
+    const { atlas, request, otherAddress } = await setup();
+    expect(await atlas.requestPayment(request)).toMatchObject({ status: 'voucher_ready' });
+    expect(await atlas.requestPayment({ ...request, mandateAddress: otherAddress })).toMatchObject({
+      status: 'failed',
+      error: { code: 'MANDATE_INVALID', stage: 'mandate', message: expect.stringMatching(/hash does not match/), broadcast: false },
+    });
+  });
+
+  it('refuses to settle when the address points at another mandate after the voucher was signed', async () => {
+    const { atlas, request, otherAddress, sendRawTransaction } = await setup();
+    const voucher = await atlas.requestPayment(request);
+    if (voucher.status !== 'voucher_ready') throw new Error(JSON.stringify(voucher));
+    request.mandateAddress = otherAddress;
+    expect(await atlas.executeSettlement(voucher.paymentId, { approval: 'settle' })).toMatchObject({
+      status: 'failed',
+      error: { code: 'MANDATE_INVALID', stage: 'settle', message: expect.stringMatching(/hash does not match/), broadcast: false },
+    });
+    expect(sendRawTransaction).not.toHaveBeenCalled();
   });
 });
