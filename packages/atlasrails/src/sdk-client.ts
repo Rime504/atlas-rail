@@ -6,7 +6,7 @@ import { getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-tok
 import { encodeVoucherMessage } from '@atlas-rail/x402';
 import { buildReceipt, hashResponseBody, verifyReceipt } from '@atlas-rail/receipt';
 import { findRootPda } from '@atlas-rail/solana';
-import { LocalEd25519Signer } from '@atlas-rail/mandate';
+import { LocalEd25519Signer, hashMandate } from '@atlas-rail/mandate';
 import { verifyEd25519 } from './sdk-crypto';
 import { RECOVERY_CHANNEL, DEVNET_GENESIS } from './sdk-evidence';
 import {
@@ -251,6 +251,7 @@ export function createAtlasRail(config: AtlasRailConfig): AtlasRailClient {
             programId: config.mandateProgramId,
           });
           assertPaymentAgainstOnChainMandate(onChain, {
+            mandateHash: hashMandate(request.mandate),
             agentPublicKey: request.mandate.agent.publicKey,
             mint: request.mint,
             deltaAmount: request.amount - decoded.settled,
@@ -263,7 +264,7 @@ export function createAtlasRail(config: AtlasRailConfig): AtlasRailClient {
             broadcast: false,
             outcomeKnown: true,
             fundsMayHaveMoved: false,
-            nextAction: 'Load a live, active mandate PDA owned by the Atlas Mandate program',
+            nextAction: 'Pass the address createMandate returned for this exact mandate, and check that it is live',
           });
         }
       }
@@ -934,6 +935,7 @@ export function createAtlasRail(config: AtlasRailConfig): AtlasRailClient {
     try {
       const onChain = await loadMandate(config.connection, address, { programId: config.mandateProgramId });
       assertPaymentAgainstOnChainMandate(onChain, {
+        mandateHash: hashMandate(stored.request.mandate),
         agentPublicKey: stored.request.mandate.agent.publicKey,
         mint: stored.request.mint,
         deltaAmount: stored.request.amount - stored.channel.settled,
@@ -947,7 +949,7 @@ export function createAtlasRail(config: AtlasRailConfig): AtlasRailClient {
         broadcast: false,
         outcomeKnown: true,
         fundsMayHaveMoved: false,
-        nextAction: 'A revoked or over-cap mandate is not settled by this client',
+        nextAction: 'A revoked, over-cap, or different mandate is not settled by this client',
       });
     }
   }

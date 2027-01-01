@@ -2,6 +2,14 @@
 
 All notable changes to Atlas Rail will be documented in this file.
 
+## [Unreleased]
+
+### Security
+- Payments are checked against the on-chain account of the mandate being paid under, and no other. `requestPayment` and settlement now refuse a `mandateAddress` whose stored hash is not `hashMandate(mandate)` or that is not the PDA for that hash. Before, any active mandate account with the same agent and mint passed, so a payment could be checked against the wrong caps or a mandate that had not been revoked.
+
+### Changed
+- `assertPaymentAgainstOnChainMandate` takes a required `mandateHash`, and throws without it.
+
 ## [0.3.1] - 2027-01-01
 
 ### Fixed

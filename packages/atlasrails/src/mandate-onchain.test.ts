@@ -5,8 +5,10 @@ import {
   assertPaymentAgainstOnChainMandate,
   type LoadMandateResult,
 } from './mandate-onchain';
-import type { MandateAccountOnChain } from '@atlas-rail/solana';
+import { findMandatePda, type MandateAccountOnChain } from '@atlas-rail/solana';
 import { RECOVERY_CHANNEL } from './sdk-evidence';
+
+const PROGRAM_ID = 'CnGoTE5Bxc8MFGaeK5LDv5uAZ7pNiktMunYy8JZcLY4k';
 
 function account(overrides: Partial<MandateAccountOnChain> = {}): MandateAccountOnChain {
   const now = 1_700_000_000;
@@ -36,8 +38,8 @@ function account(overrides: Partial<MandateAccountOnChain> = {}): MandateAccount
 
 function loaded(acct: MandateAccountOnChain, active = true): LoadMandateResult {
   return {
-    address: Keypair.generate().publicKey.toBase58(),
-    programId: 'CnGoTE5Bxc8MFGaeK5LDv5uAZ7pNiktMunYy8JZcLY4k',
+    address: findMandatePda(PROGRAM_ID, Buffer.from(acct.mandateHash, 'hex')).address,
+    programId: PROGRAM_ID,
     account: acct,
     active,
     export: {} as LoadMandateResult['export'],
@@ -56,6 +58,7 @@ describe('assertPaymentAgainstOnChainMandate', () => {
     const acct = account();
     expect(() =>
       assertPaymentAgainstOnChainMandate(loaded(acct), {
+        mandateHash: acct.mandateHash,
         agentPublicKey: acct.agent,
         mint: acct.mint,
         deltaAmount: 500n,
@@ -68,6 +71,7 @@ describe('assertPaymentAgainstOnChainMandate', () => {
     const base = loaded(acct);
     expect(() =>
       assertPaymentAgainstOnChainMandate(base, {
+        mandateHash: acct.mandateHash,
         agentPublicKey: Keypair.generate().publicKey.toBase58(),
         mint: acct.mint,
         deltaAmount: 1n,
@@ -75,6 +79,7 @@ describe('assertPaymentAgainstOnChainMandate', () => {
     ).toThrow(/agent/);
     expect(() =>
       assertPaymentAgainstOnChainMandate(base, {
+        mandateHash: acct.mandateHash,
         agentPublicKey: acct.agent,
         mint: Keypair.generate().publicKey.toBase58(),
         deltaAmount: 1n,
@@ -82,11 +87,28 @@ describe('assertPaymentAgainstOnChainMandate', () => {
     ).toThrow(/mint/);
     expect(() =>
       assertPaymentAgainstOnChainMandate(base, {
+        mandateHash: acct.mandateHash,
         agentPublicKey: acct.agent,
         mint: acct.mint,
         deltaAmount: 2000n,
       }),
     ).toThrow(/maxPerPayment/);
+  });
+
+  it('rejects an account that belongs to another mandate with the same agent and mint', () => {
+    const acct = account();
+    const intent = { mandateHash: '11'.repeat(32), agentPublicKey: acct.agent, mint: acct.mint, deltaAmount: 1n };
+    expect(() => assertPaymentAgainstOnChainMandate(loaded(acct), intent)).toThrow(/hash does not match/);
+    // A JavaScript caller written before mandateHash was required.
+    expect(() => assertPaymentAgainstOnChainMandate(loaded(acct), { ...intent, mandateHash: undefined as never })).toThrow(/hash does not match/);
+  });
+
+  it('rejects an address that is not the PDA for the mandate hash', () => {
+    const acct = account();
+    const elsewhere = { ...loaded(acct), address: Keypair.generate().publicKey.toBase58() };
+    expect(() =>
+      assertPaymentAgainstOnChainMandate(elsewhere, { mandateHash: acct.mandateHash, agentPublicKey: acct.agent, mint: acct.mint, deltaAmount: 1n }),
+    ).toThrow(/not the PDA/);
   });
 });
 
