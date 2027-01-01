@@ -11,7 +11,7 @@ The channel program id is `CHNLxYvVA28MJP9PrFuDXccuoGXAx7jBacfLEkahyGsX`. The ma
 ## Install
 
 ```bash
-npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.1/atlasrails.tgz
 ```
 
 Node.js 22 or newer. The [README](./README.md) has the shortest path to a first payment: `setupAgent` does the mandate, the channel and the running total for you. This manual covers each step on its own.

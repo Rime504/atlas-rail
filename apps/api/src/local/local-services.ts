@@ -132,7 +132,7 @@ export async function startLocalServices(options: LocalServicesOptions = {}): Pr
     };
     handle().catch((error: unknown) => {
       const message = error instanceof ZodError ? 'Invalid voucher request' : error instanceof Error ? error.message : 'Voucher request failed';
-      send(/down/i.test(message) ? 503 : 400, { error: message, message });
+      send(/down|too many requests/i.test(message) ? 503 : 400, { error: message, message });
     });
   });
   try {

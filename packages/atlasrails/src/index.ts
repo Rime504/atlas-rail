@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { Connection, Keypair } from '@solana/web3.js';
+import { rateLimitFetch } from '@atlas-rail/solana';
 
 export {
   attachFundedChannel,
@@ -139,10 +140,18 @@ export function keypair(options: { path: string }): Keypair {
   return readKeypair(options.path);
 }
 
-/** A devnet connection bound to the account stored at `path`. */
+let saidBusy = false;
+const patientFetch = rateLimitFetch({
+  onWait: () => {
+    if (!saidBusy) console.warn('The Solana RPC server is busy. Waiting, this can take a minute…');
+    saidBusy = true;
+  },
+});
+
+/** A devnet connection bound to the account stored at `path`. It waits when the RPC server is busy. */
 export function connect(options: { path: string; rpcUrl?: string }): { connection: Connection; publicKey: string } {
   const rpcUrl = options.rpcUrl ?? process.env.SOLANA_RPC_URL;
   if (!rpcUrl) throw new Error('SOLANA_RPC_URL is required');
   const { publicKey } = load(options);
-  return { connection: new Connection(rpcUrl, 'confirmed'), publicKey };
+  return { connection: new Connection(rpcUrl, { commitment: 'confirmed', fetch: patientFetch, disableRetryOnRateLimit: true }), publicKey };
 }

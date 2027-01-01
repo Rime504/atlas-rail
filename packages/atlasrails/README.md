@@ -9,7 +9,7 @@ Rules for what an AI agent may pay. Every payment is checked before it is signed
 You need Node 22 or newer. Nothing else.
 
 ```bash
-npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.1/atlasrails.tgz
 npx atlasrails demo
 ```
 
@@ -23,6 +23,8 @@ node first-payment.mjs
 ```
 
 The script creates a test wallet and waits while you send it free Devnet SOL from [faucet.solana.com](https://faucet.solana.com). One run uses about 0.04 SOL. It prints a Solana Explorer link for each payment and checks the receipt against the chain. Edit the file to fit your agent.
+
+Solana's free Devnet server limits how many requests you can make, so the script sometimes pauses and then carries on. To avoid that, pass a Devnet RPC address of your own, for example from a free [Helius](https://www.helius.dev) account: `node first-payment.mjs <rpc-url>`. Keep that address private, because it contains your key.
 
 ## In your agent
 

@@ -7,7 +7,7 @@ The amount the gate scores is the increment, cumulative voucher amount minus the
 ## 1. Call the package
 
 ```bash
-npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.1/atlasrails.tgz
 npx atlasrails demo
 npx atlasrails init && node first-payment.mjs
 ```

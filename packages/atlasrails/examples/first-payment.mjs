@@ -1,6 +1,7 @@
 // Your first Atlas Rail payment, on Solana Devnet with play money.
 //
 //   node first-payment.mjs
+//   node first-payment.mjs <rpc-url>     with your own Devnet RPC address, which is faster
 //
 // It sets the rules for one agent, then makes three payments: one the rules allow, one that needs
 // you, and the same one again after you sign it. Keys are created in .atlasrails/ (test keys only).
@@ -8,7 +9,7 @@ import { LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { Web3ChainClient, connect, createTestDollars, init, keypair, setupAgent, verifyReceipt } from 'atlasrails';
 import { approve, startLocalServices } from 'atlasrails/local';
 
-const RPC = process.env.SOLANA_RPC_URL ?? 'https://api.devnet.solana.com';
+const RPC = process.argv[2] ?? process.env.SOLANA_RPC_URL ?? 'https://api.devnet.solana.com';
 const usd = (amount) => `$${(Number(amount) / 1_000_000).toFixed(2)}`;
 const key = (name) => {
   init({ path: `.atlasrails/${name}.json` }); // creates the key the first time
@@ -54,13 +55,16 @@ try {
 
     if (paid.status === 'paid') {
       const check = await verifyReceipt(paid.receipt, {
-        chain: Web3ChainClient.fromUrl(RPC),
+        chain: new Web3ChainClient(connection),
         trustedInstanceKeys: [receiptKey.publicKey.toBase58()],
       });
       console.log(`4. The receipt, checked against Solana: ${check.pass ? 'PASS' : 'FAIL'}`);
       if (!check.pass) process.exitCode = 1;
     }
   }
+} catch (error) {
+  console.error(`Stopped: ${error.message}`);
+  process.exitCode = 1;
 } finally {
   await services.close();
 }
