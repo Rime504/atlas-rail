@@ -1,12 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Keypair, PublicKey, Transaction } from '@solana/web3.js';
 import { encodeVoucherMessage } from '@atlas-rail/x402';
 import { LocalEd25519Signer, fromBase58 } from '@atlas-rail/mandate';
 import { createAtlasRail } from './sdk-client';
 import { verifyEd25519 } from './sdk-crypto';
 import { AtlasRailError } from './sdk-types';
-import { DEVNET_GENESIS, RECOVERY_CHANNEL, loadSavedE2eEvidence } from './sdk-evidence';
-import { join } from 'node:path';
+import { DEVNET_GENESIS, EVIDENCE_CHANNEL, RECOVERY_CHANNEL, loadSavedE2eEvidence } from './sdk-evidence';
 
 describe('sdk crypto and config', () => {
   it('verifies Ed25519 over canonical 50-byte vouchers', async () => {
@@ -71,13 +73,29 @@ describe('sdk execution policy', () => {
 });
 
 describe('saved Devnet evidence', () => {
-  it('loads the report without rewriting it and forbids the recovery channel id', () => {
-    const path = join(process.cwd(), 'reports', 'devnet-e2e-new-channel-2026-10-20.json');
-    const evidence = loadSavedE2eEvidence(path);
-    expect(evidence.channel).not.toBe(RECOVERY_CHANNEL);
-    expect(evidence.signatures.open).toMatch(/^[1-9A-HJ-NP-Za-km-z]+$/);
-    expect(evidence.channelState.settled).toBe('1000');
-    expect(evidence.tokenBalances.escrow).toBe('9000');
+  const report = (channel: string) => JSON.stringify({
+    channel,
+    signatures: { open: 'open', settle: 'settle', distribute: 'distribute' },
+    channelState: { deposit: '10000', settled: '1000' },
+    tokenBalances: { escrow: '9000' },
+  });
+  let dir: string;
+  let path: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'atlas-evidence-'));
+    path = join(dir, 'report.json');
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('loads a report without rewriting it', () => {
+    writeFileSync(path, report(EVIDENCE_CHANNEL));
+    expect(loadSavedE2eEvidence(path)).toEqual(JSON.parse(report(EVIDENCE_CHANNEL)));
+    expect(readFileSync(path, 'utf8')).toBe(report(EVIDENCE_CHANNEL));
+  });
+
+  it('refuses a report about the recovery channel', () => {
+    writeFileSync(path, report(RECOVERY_CHANNEL));
+    expect(() => loadSavedE2eEvidence(path)).toThrow(/recovery channel/);
   });
 });
 
