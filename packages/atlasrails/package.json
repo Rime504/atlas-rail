@@ -1,6 +1,6 @@
 {
   "name": "atlasrails",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "Apache-2.0",
   "description": "Rules for what an AI agent may pay, checked before it pays, with a receipt on Solana. Devnet only.",
   "main": "./dist/index.js",

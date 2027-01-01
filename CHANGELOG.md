@@ -2,6 +2,14 @@
 
 All notable changes to Atlas Rail will be documented in this file.
 
+## [0.3.1] - 2027-01-01
+
+### Fixed
+- The first payment no longer stops halfway when Solana's public Devnet server answers "too many requests". The gate gave up on the first refusal and reported `Solana RPC is down`; the gate and `connect()` now wait and ask again for up to a minute, then say what to do.
+
+### Added
+- `node first-payment.mjs <rpc-url>` uses your own Devnet RPC address.
+
 ## [0.3.0] - 2026-12-29
 
 ### Fixed

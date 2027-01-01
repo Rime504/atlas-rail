@@ -17,7 +17,7 @@ export class ChannelVoucherController {
     } catch (error) {
       if (error instanceof ZodError) throw new HttpException({ error: 'Invalid voucher request' }, 400);
       const message = error instanceof Error ? error.message : 'Voucher request failed';
-      const down = /down|unavailable|fetch failed|ECONNREFUSED/i.test(message);
+      const down = /down|too many requests|unavailable|fetch failed|ECONNREFUSED/i.test(message);
       throw new HttpException({ error: message }, down ? 503 : 400);
     }
   }

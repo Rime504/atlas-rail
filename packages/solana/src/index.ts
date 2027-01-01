@@ -1,5 +1,6 @@
 export * from './types';
 export * from './guards';
+export * from './rate-limit';
 export * from './devnet-client';
 export * from './builder';
 export * from './simulator';
