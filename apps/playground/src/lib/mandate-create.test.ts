@@ -25,7 +25,7 @@ function form(overrides: Partial<MandateFormInput> = {}): MandateFormInput {
     escalationThreshold: '1000',
     notBefore: String(now),
     expiresAt: String(now + 3600),
-    allowedRecipients: '',
+    allowedRecipients: Keypair.generate().publicKey.toBase58(),
     allowedResources: 'http://localhost:4402/*',
     mandateHashHex: randomMandateHashHex(),
     ...overrides,
@@ -73,5 +73,18 @@ describe('mandate channel pay', () => {
     const payPath = route.slice(route.indexOf("if (body.action !== 'voucher' && body.action !== 'pay')"));
     expect(payPath).toContain("if (state.payer !== body.owner) return NextResponse.json({ error: 'Owner is not the channel payer' }");
     expect(payPath).toContain("if (account.owner !== body.owner) return NextResponse.json({ error: 'Owner is not the mandate owner' }");
+  });
+
+  it('asks the voucher gate for a signature and does not hand the browser unsigned voucher bytes', () => {
+    const route = readFileSync(join(__dirname, '../app/api/mandate/channel/route.ts'), 'utf8');
+    const page = readFileSync(join(__dirname, '../app/mandate/page.tsx'), 'utf8');
+    const gate = readFileSync(join(__dirname, './voucher-gate.ts'), 'utf8');
+    expect(route).toContain('askChannelVoucher');
+    expect(route).not.toContain('hand the browser the exact bytes to sign');
+    expect(gate).toContain('/v1/channel-voucher');
+    expect(page).toContain("action: 'voucher'");
+    expect(page).not.toMatch(/ed25519\.sign/);
+    expect(page).not.toMatch(/agentSecret/);
+    expect(page).toContain('mandateHashFromForm');
   });
 });

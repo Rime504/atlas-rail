@@ -67,8 +67,10 @@ export function validateMandateForm(form: MandateFormInput, owner: string | null
   const expiresAt = BigInt(form.expiresAt || '0');
   if (expiresAt <= notBefore) errors.expiresAt = 'Expiry must be after not-before.';
   const recipients = parsePubkeyList(form.allowedRecipients);
+  if (recipients.length === 0) errors.allowedRecipients = 'Enter at least one recipient. The gate checks this list.';
   if (recipients.some((r) => !BASE58.test(r))) errors.allowedRecipients = 'Every recipient must be base58.';
   const resources = parsePubkeyList(form.allowedResources);
+  if (resources.length === 0) errors.allowedResources = 'Enter at least one resource URL. The gate checks this list.';
   if (resources.some((r) => !/^https?:\/\//.test(r))) errors.allowedResources = 'Resources must be http(s) URLs (off-chain only).';
   return errors;
 }
@@ -211,6 +213,17 @@ export async function postChannel(body: Record<string, unknown>): Promise<Record
   });
   const json = (await res.json()) as { error?: string } & Record<string, string>;
   if (!res.ok) throw new Error(json.error ?? 'Channel request failed');
+  return json;
+}
+
+export async function postAgent(body: Record<string, unknown>): Promise<Record<string, string>> {
+  const res = await fetch('/api/mandate/agent', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json()) as { error?: string } & Record<string, string>;
+  if (!res.ok) throw new Error(json.error ?? 'Signer request failed');
   return json;
 }
 

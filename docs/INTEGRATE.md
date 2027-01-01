@@ -26,7 +26,7 @@ Every amount, URL, seed, and path is an argument or an environment variable. The
 pnpm --filter @atlas-rail/playground dev
 ```
 
-Open `http://localhost:3200/mandate` to connect Phantom, create the mandate, open the escrow, pay, and refund. `http://localhost:3200/demo` is the older scripted channel page. See [`DEMO.md`](DEMO.md) and [`apps/playground/MANDATE.md`](../apps/playground/MANDATE.md).
+Open `http://localhost:3200/mandate` to connect Phantom, create the mandate, open the escrow, pay, and refund. Pay asks `POST /v1/channel-voucher`. `http://localhost:3200/demo` is the older scripted channel page. See [`DEMO.md`](DEMO.md) and [`apps/playground/MANDATE.md`](../apps/playground/MANDATE.md).
 
 The connected address must match the key file at `ATLAS_FUNDER_KEY_PATH`. That file is how the page learns the fee-payer address. The payment itself loads `DEMO_FUNDER_SECRET_KEY`.
 

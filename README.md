@@ -43,7 +43,7 @@ npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/d
 npx atlasrails demo
 ```
 
-`demo` takes a few seconds and needs no wallet. The real gate and signer show it: normal payments go through, a stranger is refused, a payment that is too big waits for the owner, and nothing is paid once the rules are cancelled.
+`demo` takes a few seconds and needs no wallet. The real gate and signer answer seven times: normal payments go through with no questions, a stranger is refused, an unusual payment and one that is too big wait for the owner, the owner signs one, the agent fails to raise its own limit, and nothing is paid once the rules are cancelled.
 
 Then make a real test payment on Solana Devnet:
 

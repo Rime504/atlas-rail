@@ -5,7 +5,7 @@ import { INSTRUCTIONS_SYSVAR, PAYMENT_PROGRAM_ID, citeMandateOnSignatureCheck } 
 
 const ED25519_PROGRAM_ID = new PublicKey('Ed25519SigVerify111111111111111111111111111');
 
-/** How long a voucher may live; the browser signs it, so the server bounds what it accepts back. */
+/** How long a voucher may live. The gate signs it; the server bounds what it accepts back. */
 export const VOUCHER_TTL_SECONDS = 600;
 const CLOCK_SKEW_SECONDS = 60;
 
@@ -18,7 +18,7 @@ export function voucherExpiryOk(expiresAt: bigint, now: number): boolean {
   return expiresAt > BigInt(now) && expiresAt <= BigInt(now + VOUCHER_TTL_SECONDS + CLOCK_SKEW_SECONDS);
 }
 
-/** The agent key never reaches the server: the browser signs the voucher, the server checks it against the mandate's agent. */
+/** The voucher signature comes from the gate. The server checks it against the mandate's agent. */
 export function voucherSignatureOk(agent: string, message: Uint8Array, signature: Uint8Array): boolean {
   if (signature.length !== 64) return false;
   try {

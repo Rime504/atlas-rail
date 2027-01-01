@@ -3,8 +3,16 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Connection, Keypair, Transaction, VersionedTransaction } from '@solana/web3.js';
-import { ed25519 } from '@noble/curves/ed25519';
+import {
+  generateMandateId,
+  generateMandateNonce,
+  LocalEd25519Signer,
+  signMandate,
+  type AgentMandate,
+  type MessageSigner,
+} from '@atlas-rail/mandate';
 import { injectedWallet } from '@/lib/phantom-fund';
+import { buildMandateFromForm, mandateHashFromForm } from '@/lib/mandate-document';
 import {
   DEVNET_GENESIS,
   DEVNET_RPC,
@@ -16,10 +24,10 @@ import {
   legacyTransaction,
   mandatePdaForForm,
   parsePubkeyList,
+  postAgent,
   postChannel,
   prepareCreateMandate,
   prepareRevokeMandate,
-  randomMandateHashHex,
   validateMandateForm,
   type MandateFormInput,
 } from '@/lib/mandate-create';
@@ -43,7 +51,7 @@ function defaultForm(): MandateFormInput {
     expiresAt: String(now + 86_400),
     allowedRecipients: '',
     allowedResources: 'http://localhost:4402/research/*',
-    mandateHashHex: randomMandateHashHex(),
+    mandateHashHex: '',
   };
 }
 
@@ -55,7 +63,9 @@ export default function MandatePage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [approverSecret, setApproverSecret] = useState<Keypair | null>(null);
-  const [agentSecret, setAgentSecret] = useState<Keypair | null>(null);
+  const [mandateId, setMandateId] = useState<string | null>(null);
+  const [mandateNonce, setMandateNonce] = useState<string | null>(null);
+  const [signedMandate, setSignedMandate] = useState<AgentMandate | null>(null);
   const [payeeSecret, setPayeeSecret] = useState<Keypair | null>(null);
   const [deposit, setDeposit] = useState('10000');
   const [graceSeconds, setGraceSeconds] = useState(String(FACILITATOR_MIN_GRACE_SECONDS));
@@ -68,9 +78,17 @@ export default function MandatePage() {
     status: 'confirmed' | 'submitted' | 'failed';
   } | null>(null);
 
-  const errors = useMemo(() => validateMandateForm(form, owner), [form, owner]);
+  const hashedForm = useMemo(() => {
+    if (!mandateId || !mandateNonce || !form.agentPublicKey.trim() || !form.approverPublicKey.trim()) return form;
+    try {
+      return { ...form, mandateHashHex: mandateHashFromForm({ form, mandateId, nonce: mandateNonce }) };
+    } catch {
+      return form;
+    }
+  }, [form, mandateId, mandateNonce]);
+  const errors = useMemo(() => validateMandateForm(hashedForm, owner), [hashedForm, owner]);
   const formOk = Object.keys(errors).length === 0;
-  const pda = formOk ? mandatePdaForForm(form) : null;
+  const pda = formOk ? mandatePdaForForm(hashedForm) : null;
 
   async function connect() {
     setError(null);
@@ -101,10 +119,23 @@ export default function MandatePage() {
     setForm((f) => ({ ...f, approverPublicKey: kp.publicKey.toBase58() }));
   }
 
-  function generateAgent() {
-    const kp = Keypair.generate();
-    setAgentSecret(kp);
-    setForm((f) => ({ ...f, agentPublicKey: kp.publicKey.toBase58() }));
+  async function generateAgent() {
+    setError(null);
+    setBusy(true);
+    try {
+      const id = generateMandateId();
+      const nonce = generateMandateNonce();
+      const minted = await postAgent({ action: 'key', mandateId: id });
+      if (!minted.publicKey) throw new Error('Signer returned no agent key');
+      setMandateId(id);
+      setMandateNonce(nonce);
+      setSignedMandate(null);
+      setForm((f) => ({ ...f, agentPublicKey: minted.publicKey }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Signer is down');
+    } finally {
+      setBusy(false);
+    }
   }
 
   function generatePayee() {
@@ -133,8 +164,8 @@ export default function MandatePage() {
       setError('Approver must be generated in this session so it can co-sign create_mandate (program requires three distinct signers).');
       return;
     }
-    if (!agentSecret || agentSecret.publicKey.toBase58() !== form.agentPublicKey.trim()) {
-      setError('Agent must be generated in this session so it can co-sign create_mandate (proof of possession).');
+    if (!mandateId || !mandateNonce || !form.agentPublicKey.trim()) {
+      setError('Mint the voucher agent key in this session so the signer can co-sign create_mandate.');
       return;
     }
     setStep('review');
@@ -143,9 +174,9 @@ export default function MandatePage() {
   async function authorize() {
     setError(null);
     setResult(null);
-    if (!owner || !approverSecret || !agentSecret) return;
+    if (!owner || !approverSecret || !mandateId || !mandateNonce) return;
     const provider = injectedWallet();
-    if (!provider?.signTransaction) {
+    if (!provider?.signTransaction || !provider.signMessage) {
       setError('Wallet disconnected or cannot sign.');
       return;
     }
@@ -154,9 +185,40 @@ export default function MandatePage() {
       const connection = new Connection(DEVNET_RPC, 'confirmed');
       const genesisHash = await connection.getGenesisHash();
       if (genesisHash !== DEVNET_GENESIS) throw new Error('RPC is not Solana Devnet');
+      const ownerSigner: MessageSigner = {
+        publicKey: owner,
+        async signMessage(message) {
+          const signed = await provider.signMessage!(message);
+          return signed.signature;
+        },
+      };
+      const approverSigner = new LocalEd25519Signer(approverSecret.secretKey);
+      const agentSigner: MessageSigner = {
+        publicKey: hashedForm.agentPublicKey.trim(),
+        async signMessage(message) {
+          const signed = await postAgent({
+            action: 'sign-link',
+            mandateId,
+            messageBase64: btoa(String.fromCharCode(...message)),
+          });
+          if (!signed.signatureBase64) throw new Error('Signer returned no mandate acceptance');
+          return Uint8Array.from(atob(signed.signatureBase64), (c) => c.charCodeAt(0));
+        },
+      };
+      let mandate = buildMandateFromForm({ form: hashedForm, mandateId, nonce: mandateNonce });
+      mandate = await signMandate(mandate, { role: 'OWNER', signer: ownerSigner });
+      mandate = await signMandate(mandate, { role: 'APPROVER', signer: approverSigner });
+      mandate = await signMandate(mandate, { role: 'AGENT', signer: agentSigner });
       const { blockhash } = await connection.getLatestBlockhash('confirmed');
-      const prepared = await prepareCreateMandate({ form, owner, recentBlockhash: blockhash });
-      const cosigned = cosignCreateMandate(prepared.unsignedBase64, [approverSecret, agentSecret]);
+      const prepared = await prepareCreateMandate({ form: hashedForm, owner, recentBlockhash: blockhash });
+      const withApprover = cosignCreateMandate(prepared.unsignedBase64, [approverSecret]);
+      const agentSigned = await postAgent({
+        action: 'sign-create',
+        mandateId,
+        transactionBase64: btoa(String.fromCharCode(...withApprover.serialize())),
+      });
+      if (!agentSigned.signedBase64) throw new Error('Signer did not co-sign create_mandate');
+      const cosigned = VersionedTransaction.deserialize(Uint8Array.from(atob(agentSigned.signedBase64), (c) => c.charCodeAt(0)));
       const signed = await provider.signTransaction(cosigned);
       const signature = await connection.sendRawTransaction(signed.serialize(), {
         skipPreflight: false,
@@ -171,6 +233,7 @@ export default function MandatePage() {
       const exported = {
         ...loaded.export,
         tx_signature: signature,
+        mandate,
         off_chain: {
           label: form.label.trim() || undefined,
           allowed_recipients: parsePubkeyList(form.allowedRecipients),
@@ -178,6 +241,7 @@ export default function MandatePage() {
           note: 'Recipients and resources are enforced only by the Atlas Rail gate, not by the mandate program or payment-channels program.',
         },
       };
+      setSignedMandate(mandate);
       setResult({
         mandatePda: prepared.mandatePda,
         signature,
@@ -230,7 +294,7 @@ export default function MandatePage() {
   }
 
   async function payEscrow() {
-    if (!owner || !result || !channel || !agentSecret || !payeeSecret) return;
+    if (!owner || !result || !channel || !signedMandate || !payeeSecret) return;
     setBusy(true);
     setError(null);
     try {
@@ -241,16 +305,16 @@ export default function MandatePage() {
         amount: payAmount,
         recipient: payeeSecret.publicKey.toBase58(),
         allowedRecipients: parsePubkeyList(form.allowedRecipients),
+        mandate: signedMandate,
       };
-      // The server checks the mandate and returns the voucher bytes. The agent key signs them here and never leaves the browser.
+      // The server asks POST /v1/channel-voucher. The gate and signer return the voucher signature.
       const voucher = await postChannel({ action: 'voucher', ...request });
-      const message = Uint8Array.from(atob(voucher.message), (c) => c.charCodeAt(0));
-      const signature = ed25519.sign(message, agentSecret.secretKey.slice(0, 32));
+      if (!voucher.signature || !voucher.expiresAt) throw new Error('Gate returned no voucher signature');
       const prepared = await postChannel({
         action: 'pay',
         ...request,
         expiresAt: voucher.expiresAt,
-        voucherSignature: btoa(String.fromCharCode(...signature)),
+        voucherSignature: voucher.signature,
       });
       const settleSignature = await sendLegacy(legacyTransaction(prepared.settle));
       const distributeSignature = await sendLegacy(legacyTransaction(prepared.distribute));
@@ -355,7 +419,7 @@ export default function MandatePage() {
         {' '}
         <code className="text-xs">{MANDATE_PROGRAM_ID}</code>
         {' '}
-        (Devnet). Recipients and resources are exported for the gate only — they are not stored on-chain.
+        (Devnet). Recipients and resources stay off-chain. Each pay asks the Atlas Rail voucher gate before a signature is issued.
       </p>
 
       <section className="mt-8 rounded border border-border bg-surface/60 p-4 text-left text-sm">
@@ -386,17 +450,14 @@ export default function MandatePage() {
             {approverSecret ? (
               <button type="button" className="rounded border border-border px-3 py-1 text-xs" onClick={() => downloadKey('approver', approverSecret)}>Download approver secret</button>
             ) : null}
-            <button type="button" className="rounded border border-border px-3 py-1 text-xs" onClick={generateAgent}>Generate agent key</button>
-            {agentSecret ? (
-              <button type="button" className="rounded border border-border px-3 py-1 text-xs" onClick={() => downloadKey('agent', agentSecret)}>Download agent secret</button>
-            ) : null}
+            <button type="button" className="rounded border border-border px-3 py-1 text-xs" disabled={busy} onClick={() => void generateAgent()}>Mint voucher agent key</button>
             <button type="button" className="rounded border border-border px-3 py-1 text-xs" onClick={generatePayee}>Generate payee key</button>
             {payeeSecret ? (
               <button type="button" className="rounded border border-border px-3 py-1 text-xs" onClick={() => downloadKey('payee', payeeSecret)}>Download payee secret</button>
             ) : null}
           </div>
           {field('approverPublicKey', 'Approver public key', 'Must differ from owner and agent. Co-signs create_mandate.')}
-          {field('agentPublicKey', 'Agent public key', 'Must co-sign create_mandate. Give this key to your AI/SDK voucher path.')}
+          {field('agentPublicKey', 'Agent public key', 'Minted by the voucher signer. The secret stays in the signer.')}
           {field('gateAuthority', 'Gate authority (instance)', 'Signs gate decisions / anchor_root. Usually your Atlas Rail instance key.')}
           {field('mint', 'Token mint')}
           {field('maxPerPayment', 'Max per payment (base units)')}
@@ -406,7 +467,16 @@ export default function MandatePage() {
           {field('escalationThreshold', 'Escalation threshold (base units)')}
           {field('notBefore', 'Not before (unix seconds)')}
           {field('expiresAt', 'Expires at (unix seconds)')}
-          {field('mandateHashHex', 'Mandate hash (32-byte hex)', 'PDA seed. Use the SHA-256 of your off-chain mandate body in production.')}
+          <label className="block text-left text-sm">
+            <span className="font-medium text-white">Mandate hash (32-byte hex)</span>
+            <span className="mt-0.5 block text-xs text-mutedText">PDA seed. SHA-256 of the signed off-chain mandate body.</span>
+            <input
+              className="mt-1 w-full rounded border border-border bg-surface px-3 py-2 font-mono text-xs text-white"
+              value={hashedForm.mandateHashHex}
+              readOnly
+            />
+            {errors.mandateHashHex ? <span className="mt-1 block text-xs text-deny">{errors.mandateHashHex}</span> : null}
+          </label>
           {field('allowedRecipients', 'Allowed recipients (off-chain)', 'Comma or newline separated. Gate-only.')}
           {field('allowedResources', 'Allowed resources (off-chain)', 'Gate-only URL patterns.')}
           {pda ? <p className="text-xs text-mutedText">Predicted mandate PDA: <code>{pda}</code></p> : null}
@@ -428,14 +498,15 @@ export default function MandatePage() {
           <ul className="space-y-1 font-mono text-xs text-white">
             <li>owner: {owner}</li>
             <li>approver: {form.approverPublicKey}</li>
-            <li>agent: {form.agentPublicKey}</li>
-            <li>gate: {form.gateAuthority}</li>
-            <li>mint: {form.mint}</li>
-            <li>maxPerPayment: {form.maxPerPayment}</li>
-            <li>maxPerWindow: {form.maxPerWindow}</li>
-            <li>windowSeconds: {form.windowSeconds}</li>
-            <li>maxTotal: {form.maxTotal}</li>
-            <li>expiresAt: {form.expiresAt}</li>
+            <li>agent: {hashedForm.agentPublicKey}</li>
+            <li>gate: {hashedForm.gateAuthority}</li>
+            <li>mint: {hashedForm.mint}</li>
+            <li>maxPerPayment: {hashedForm.maxPerPayment}</li>
+            <li>maxPerWindow: {hashedForm.maxPerWindow}</li>
+            <li>windowSeconds: {hashedForm.windowSeconds}</li>
+            <li>maxTotal: {hashedForm.maxTotal}</li>
+            <li>expiresAt: {hashedForm.expiresAt}</li>
+            <li>hash: {hashedForm.mandateHashHex}</li>
             <li>pda: {pda}</li>
           </ul>
           <div className="flex gap-3 pt-2">
