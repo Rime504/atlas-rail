@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from '@solana/web3.js';
 import { createMint, getOrCreateAssociatedTokenAccount, mintTo } from '@solana/spl-token';
-import { SOLANA_DEVNET_CAIP2, createMandate, hashMandate, signMandate, type AgentMandate } from '@atlas-rail/mandate';
+import { SOLANA_DEVNET_CAIP2, createMandate, hashMandate, signMandate, type AgentMandate, type MandateUnusual } from '@atlas-rail/mandate';
 import { messageSigner } from './local-voucher';
 import { readCloseState } from './channel-flow';
 import { createAtlasRail } from './sdk-client';
@@ -41,6 +41,11 @@ export interface SetupAgentOptions {
   payTo: string;
   mint: string;
   limits: AgentLimits;
+  /**
+   * What counts as unusual for this agent. Such a payment waits for the owner even inside the limits.
+   * Default: above 5 times its usual payment, above 9 payments in a minute, or the first payment to someone new.
+   */
+  unusual?: MandateUnusual;
   /** URLs the agent may pay for, for example `https://shop.example/api/*`. */
   resources: string[];
   /** Locked in the payment channel. The agent can never spend more than this. */
@@ -136,7 +141,7 @@ export async function setupAgent(options: SetupAgentOptions): Promise<Agent> {
       },
       priceLimits: [],
     },
-    escalation: { thresholdBaseUnits: limits.withoutAsking.toString(), approverRoles: ['OWNER'], resources: [], approvalTtlSeconds: 600 },
+    escalation: { thresholdBaseUnits: limits.withoutAsking.toString(), approverRoles: ['OWNER'], resources: [], approvalTtlSeconds: 600, ...(options.unusual ? { unusual: options.unusual } : {}) },
     notBefore,
     expiresAt,
   });

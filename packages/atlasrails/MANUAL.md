@@ -91,7 +91,6 @@ Put the values in `.env` at the repo root. Do not commit that file. `.env.exampl
 | `ATLAS_CHANNEL_SALT` | Salt used when the channel is opened. |
 | `ATLAS_NETWORK` | Must be `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`. |
 | `ATLAS_DENIED_RECIPIENT` | A public key that is not the payee. The script asks the gate to refuse this address before it signs the real voucher. |
-| `ATLAS_OWNER_SEED` | 32-byte hex seed for the mandate owner signer. |
 | `ATLAS_APPROVER_SEED` | 32-byte hex seed for the approver signer. |
 | `ATLAS_INSTANCE_SEED` | 32-byte hex seed for the gate instance signer. |
 | `ATLAS_API_URL` | Atlas Rail API. |
@@ -118,7 +117,7 @@ Do not put seed phrases or secret keys in logs, reports, or chat.
 
 `keypair({ path })` returns the stored keypair so a script can sign. Do not log `secretKey`.
 
-The script path builds the owner, approver, and instance signers from `ownerSeed`, `approverSeed`, and `instanceSeed`. Each one is 64 hex characters. Those three sign the off-chain mandate document. They are not the fee-payer file.
+The script path builds the approver and instance signers from `approverSeed` and `instanceSeed`. Each one is 64 hex characters. They are not the fee-payer file. The fee payer funds the channel, so its key also signs the mandate as the owner. `ownerSeed` is no longer used.
 
 `createMandate` on the client is separate. It needs three `Keypair`s: owner, approver, and agent. All three must be distinct, and all three sign `create_mandate`. The fee-payer wallet pays the fee. If the owner is the fee payer, load that same secret as the owner `Keypair` and also pass `keypairWallet` for the fee.
 
@@ -293,6 +292,22 @@ To approve, the owner's or an approver's wallet signs that exact payment:
 3. `POST /v1/owner-approvals/:approvalId/signature` with `{ "scheme": "ed25519", "signer", "signature" }` in base58.
 
 Then call `pay()` again with the same fields and `approvalId`. That approval covers this exact voucher (same channel, total and expiry) once. It never changes the mandate. Only the mandate's `OWNER` and `APPROVER` keys can sign, and only for roles listed in `escalation.approverRoles`; the agent's key is always refused. A different amount, a reused approval, or no signature before the mandate's `approvalTtlSeconds` is refused. The gate checks the signature again, and the signed decision, and so the receipt, carries it; `atlas verify` reports it as `OWNER_APPROVAL_SIGNATURE`.
+
+### Unusual payments
+
+A payment the mandate would allow still waits for the owner when it looks unusual for this agent. `escalation.unusual` in the mandate (`unusual` in `setupAgent`) sets what that means. It is signed with the rest of the rules, so the agent cannot change it.
+
+| Field | Waits for the owner | Default |
+| --- | --- | --- |
+| `timesUsual` | Above this many times the median of the last 20 payments, once there are 3. | `5` |
+| `paymentsPerMinute` | Above this many payments in 60 seconds. | `9` |
+| `newRecipient` | The first payment to an address this agent has not paid before. The very first payment is not counted. `false` turns it off. | `true` |
+
+Without an approval channel configured, an unusual payment is refused with `BehaviourCheckBlocked`.
+
+### Who the owner is
+
+`POST /v1/channel-voucher` takes the owner to be the wallet that funded the payment channel. A mandate whose `OWNER` link is any other key is refused with `MandateOwnerIsNotChannelPayer`. An agent therefore cannot write itself new rules under an owner key it made up.
 
 `ATLAS_APPROVAL_URL`, when set, is the signing page the Telegram message links to (the id is appended).
 

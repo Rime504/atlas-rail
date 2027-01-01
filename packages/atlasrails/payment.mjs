@@ -134,7 +134,7 @@ export function payerKeypair() {
   return railsKeyAt(railsPath);
 }
 
-const REQUIRED_PAYMENT = ['organizationId', 'issuerName', 'resource', 'resourceUrl', 'deposit', 'settled', 'maxPerPayment', 'maxPerWindow', 'windowSeconds', 'maxTotal', 'thresholdBaseUnits', 'approvalTtlSeconds', 'requiredApprovals', 'notBefore', 'expiresAt', 'voucherExpiresAt', 'graceSeconds', 'salt', 'network', 'payeePath', 'deniedRecipient', 'apiUrl', 'signerUrl', 'rpcUrl', 'ownerSeed', 'approverSeed', 'instanceSeed'];
+const REQUIRED_PAYMENT = ['organizationId', 'issuerName', 'resource', 'resourceUrl', 'deposit', 'settled', 'maxPerPayment', 'maxPerWindow', 'windowSeconds', 'maxTotal', 'thresholdBaseUnits', 'approvalTtlSeconds', 'requiredApprovals', 'notBefore', 'expiresAt', 'voucherExpiresAt', 'graceSeconds', 'salt', 'network', 'payeePath', 'deniedRecipient', 'apiUrl', 'signerUrl', 'rpcUrl', 'approverSeed', 'instanceSeed'];
 
 /** Mandate and payment fields. Every value comes from the caller. */
 export function resolvePayment(input = {}) {
@@ -166,7 +166,6 @@ export function resolvePayment(input = {}) {
     apiUrl: input.apiUrl,
     signerUrl: input.signerUrl,
     rpcUrl: input.rpcUrl,
-    ownerSeed: input.ownerSeed,
     approverSeed: input.approverSeed,
     instanceSeed: input.instanceSeed,
   };
@@ -277,6 +276,7 @@ export function beginPayment(input = {}) {
   if (!expectedPayer) throw new Error('Pass the connected fee payer address (ATLAS_FEE_PAYER or argv)');
   const payer = payerKeypair();
   if (payer.publicKey.toBase58() !== expectedPayer) throw new Error('Loaded fee payer does not match the connected account');
+  const recipient = railsKeyAt(payment.payeePath);
   const mandateId = input.mandateId ?? `mnd_${randomBytes(10).toString('hex').toUpperCase()}`;
   const nonce = input.nonce ?? randomBytes(16).toString('hex');
   return {
@@ -285,9 +285,10 @@ export function beginPayment(input = {}) {
     settledAmount: payment.settled,
     connection: new Connection(payment.rpcUrl, 'confirmed'),
     payer,
-    recipient: railsKeyAt(payment.payeePath),
+    recipient,
     instance: new LocalEd25519Signer(seedBytes(payment.instanceSeed, 'instanceSeed')),
-    owner: new LocalEd25519Signer(seedBytes(payment.ownerSeed, 'ownerSeed')),
+    // The gate takes the owner to be whoever funds the channel, so the payer's key signs as the owner.
+    owner: new LocalEd25519Signer(payer.secretKey.slice(0, 32)),
     approver: new LocalEd25519Signer(seedBytes(payment.approverSeed, 'approverSeed')),
     mandateId,
     nonce,

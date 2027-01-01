@@ -22,7 +22,7 @@ import { Connection } from '@solana/web3.js';
 
 | Layer | Responsibility |
 | --- | --- |
-| Atlas Rail API + `evaluateGate` | Mandate rules (recipient, caps, resource, network). Must run before any voucher signature. |
+| Atlas Rail API + `evaluateGate` | Mandate rules (recipient, caps, resource, network). Must run before any voucher signature. Refuses a mandate whose owner is not the wallet that funded the channel. |
 | Signer service | Holds the voucher secret (`voucher-sessions` / agent key). Signs only after gate authorization. |
 | Atlas Mandate program | Stores owner/agent/mint/limits/expiry/revoked. Does **not** check recipients or settle payments. |
 | Payment-channels program | Verifies Ed25519 voucher bytes, channel status, watermarks. Does **not** read the mandate account. |

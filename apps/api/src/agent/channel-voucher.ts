@@ -25,7 +25,7 @@ import {
   encodeVoucherMessage,
   voucherOffer,
 } from '@atlas-rail/x402';
-import { checkBehaviour } from './behaviour';
+import { behaviourOptions, checkBehaviour } from './behaviour';
 import { z } from 'zod';
 
 const requestSchema = z.object({
@@ -179,6 +179,10 @@ export async function askChannelVoucher(input: unknown, deps: AskChannelVoucherD
   const onChain = await (deps.readMandate ?? readMandateAccount)(hashMandate(body.mandate));
   if (!onChain) return { signed: false, message: 'MandateNotOnChain' };
   if (onChain.agent !== body.mandate.agent.publicKey) return { signed: false, message: 'MandateAgentMismatch' };
+  // The owner is whoever put the money in the channel. Without this an agent could write its own rules,
+  // sign them as a made-up owner, store them on Solana, and raise its own limit.
+  const owner = body.mandate.delegationChain.find((link) => link.role === 'OWNER');
+  if (owner?.publicKey !== channel.payer) return { signed: false, message: 'MandateOwnerIsNotChannelPayer' };
   const revoked = onChain.revoked
     ? { revokedAt: onChain.revokedAt, reason: 'revoked on-chain' }
     : body.revoked
@@ -244,7 +248,7 @@ export async function askChannelVoucher(input: unknown, deps: AskChannelVoucherD
         }).decision === 'ALLOW';
         if (offer && wouldAllow) {
           const history = (await spends.list(mandateHash)).map((row) => ({ amount: BigInt(row.delta), recipient: row.recipient, at: row.createdAt }));
-          const flags = checkBehaviour(history, { amount: delta, recipient: body.recipient, at: clock() });
+          const flags = checkBehaviour(history, { amount: delta, recipient: body.recipient, at: clock() }, behaviourOptions(body.mandate));
           if (flags.length > 0) {
             const reason = flags.map((flag) => flag.reason).join(' ');
             if (!approvals?.enabled) return { signed: false as const, message: 'BehaviourCheckBlocked', reason };

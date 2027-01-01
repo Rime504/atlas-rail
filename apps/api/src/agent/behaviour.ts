@@ -1,3 +1,5 @@
+import type { AgentMandate } from '@atlas-rail/mandate';
+
 /**
  * "Is this normal for this agent?" A small check on top of the mandate, from the agent's own history.
  * It never allows anything the mandate denies. It only sends a payment the mandate would allow to the
@@ -26,6 +28,19 @@ export interface BehaviourOptions {
   /** This many payments inside `burstSeconds` is a burst. Default 10 in 60 seconds. */
   burstCount?: number;
   burstSeconds?: number;
+  /** Flag the first payment to a recipient this agent has not paid before. Default true. */
+  newRecipient?: boolean;
+}
+
+/** The owner's own numbers, from the signed rules. Anything the rules leave out keeps its default. */
+export function behaviourOptions(mandate: AgentMandate): BehaviourOptions {
+  const unusual = mandate.escalation.unusual;
+  return {
+    multiple: unusual?.timesUsual,
+    // The rules say how many are fine in a minute; the check counts the first one that is not.
+    burstCount: unusual?.paymentsPerMinute === undefined ? undefined : unusual.paymentsPerMinute + 1,
+    newRecipient: unusual?.newRecipient,
+  };
 }
 
 function median(values: bigint[]): bigint {
@@ -53,7 +68,7 @@ export function checkBehaviour(history: PastPayment[], payment: PastPayment, opt
     }
   }
   // A first-ever payment has no history to compare with; after that, a new recipient is worth a look.
-  if (history.length > 0 && !history.some((p) => p.recipient === payment.recipient)) {
+  if ((options.newRecipient ?? true) && history.length > 0 && !history.some((p) => p.recipient === payment.recipient)) {
     flags.push({ check: 'NEW_RECIPIENT', reason: 'First payment from this agent to this recipient.' });
   }
   const burstSeconds = options.burstSeconds ?? 60;
