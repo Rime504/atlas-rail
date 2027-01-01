@@ -2,6 +2,14 @@
 
 All notable changes to Atlas Rail will be documented in this file.
 
+## [Next]
+
+### Added
+- `atlasrails agent` and `atlasrails mcp`: an assistant such as Claude can pay through MCP, inside rules the owner sets. Its tools cannot approve a payment or change the rules.
+
+### Removed
+- The old private MCP server in `apps/mcp`. Its `pay` tool could only return an error.
+
 ## [0.3.1] - 2027-01-01
 
 ### Fixed

@@ -96,6 +96,17 @@ await build({
 const local = readFileSync(join(stage, 'dist', 'local.js'), 'utf8');
 if (local.includes('require("@prisma')) throw new Error('dist/local.js must not load Prisma');
 
+// The MCP server carries its own copy of the MCP SDK, so installing atlasrails does not pull in the
+// SDK's web server dependencies.
+await build({
+  entryPoints: [join(root, 'apps', 'mcp', 'src', 'index.ts')],
+  outfile: join(stage, 'dist', 'mcp.js'),
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+});
+
 const { devDependencies: _dev, scripts: _scripts, ...published } = pkg;
 writePackage(stage, {
   ...published,

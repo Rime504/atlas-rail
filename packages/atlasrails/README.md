@@ -57,6 +57,23 @@ else console.log('not paid:', result.reason ?? result.message ?? result.error?.m
 | `failed` | Nothing was paid, unless `result.error.fundsMayHaveMoved` is true. | Read `result.error.message` and `nextAction`. |
 | `unknown` | It was sent, and the outcome is not known. | Check the chain before trying again. |
 
+## With Claude, Cursor or another assistant (MCP)
+
+Run this in your own terminal, and leave it open:
+
+```bash
+npx atlasrails agent
+```
+
+It creates a test wallet, waits for free Devnet SOL like the script above, sets the rules, and prints one line to add Atlas Rail to your assistant. Then ask the assistant to pay. `npx atlasrails help` lists the limits you can set.
+
+The assistant gets three tools: `pay`, `payment_status` and `spending_rules`. None of them can approve a payment or change the rules. When a payment needs you, the command to sign it appears in your terminal.
+
+- `pay` makes the payment to the one seller in the rules. It does not fetch the URL.
+- The answer starts with `PAID`, `NOT PAID`, `STILL WORKING` or `NOT KNOWN`. Only `PAID` means paid.
+- This is for testing. An assistant that can run commands on your computer could also read the test owner key in `.atlasrails/` and approve its own payments.
+- Starting `atlasrails agent` again makes new rules, a new deposit and a new total.
+
 ## The two services
 
 Your agent never holds its own payment key. The **gate** checks the rules, and the **signer** holds the key and signs only what the gate allowed.

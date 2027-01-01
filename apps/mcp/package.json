@@ -2,18 +2,15 @@
   "name": "@atlas-rail/mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "Formats a voucher pay result. The one-transfer x402 pay server is gone.",
+  "description": "The MCP server behind `atlasrails mcp`. Shipped inside the atlasrails package.",
   "license": "Apache-2.0",
-  "main": "./dist/pay.js",
+  "main": "./dist/index.js",
   "scripts": {
     "build": "tsc --build",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf dist tsconfig.tsbuildinfo"
   },
   "dependencies": {
-    "@atlas-rail/agent": "workspace:*",
-    "@atlas-rail/mandate": "workspace:*",
-    "@atlas-rail/solana": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.1"
   },
   "devDependencies": {

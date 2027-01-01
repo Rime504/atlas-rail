@@ -26,6 +26,7 @@
   "files": [
     "dist",
     "cli.mjs",
+    "agent.mjs",
     "local.d.ts",
     "payment.mjs",
     "channel-fund.mjs",

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The `atlasrails` command. Devnet only.
-import { copyFileSync, constants, existsSync } from 'node:fs';
+import { copyFileSync, constants, existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HELP = `atlasrails: rules for what an AI agent may pay. Solana Devnet only.
@@ -8,6 +9,15 @@ const HELP = `atlasrails: rules for what an AI agent may pay. Solana Devnet only
   atlasrails demo            See it decide 5 payments. No wallet, no money, a few seconds.
   atlasrails init            Write first-payment.mjs here: a first Devnet payment you can edit.
   atlasrails dev             Run the gate and the signer on this machine, for your own agent.
+  atlasrails agent           Set rules for an assistant such as Claude, and let it pay through MCP.
+      --ask-above <dollars>    the owner signs above this, default 1.00
+      --max <dollars>          never more in one payment, default 5.00
+      --per-day <dollars>      never more in total, default 10.00
+      --pay-to <address>       the one seller, default a test seller
+      --resource <pattern>     what it may pay for, default https://shop.example/api/*
+      --rpc <url>              your own Devnet RPC address
+  atlasrails mcp             The MCP server. Your assistant starts this, not you.
+      --dir <folder>           where \`atlasrails agent\` keeps its files, default .atlasrails
   atlasrails approve <id>    Sign one payment that is waiting for the owner.
       --keypair <file>         owner key, default .atlasrails/owner.json
       --api <url>              gate address, default http://127.0.0.1:3001
@@ -54,6 +64,17 @@ For testing only: spending totals are forgotten when this stops. Ctrl+C to stop.
     const stop = () => void services.close().then(() => process.exit(0));
     process.on('SIGINT', stop);
     process.on('SIGTERM', stop);
+  } else if (command === 'agent') {
+    const { runAgent } = await import('./agent.mjs');
+    const close = await runAgent(flag);
+    const stop = () => void close().then(() => process.exit(0));
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+  } else if (command === 'mcp') {
+    // stdout belongs to the MCP messages: print nothing here.
+    const { runMcpServer } = await import('./dist/mcp.js');
+    const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+    await runMcpServer(join(resolve(flag('--dir') ?? '.atlasrails'), 'agent.json'), version);
   } else if (command === 'approve') {
     if (!args[0] || args[0].startsWith('--')) throw new Error('Which payment? Use: atlasrails approve <id>');
     const { runApprove } = await import('atlasrails/local');
@@ -64,6 +85,6 @@ For testing only: spending totals are forgotten when this stops. Ctrl+C to stop.
   }
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
-  console.error(error?.code === 'EADDRINUSE' ? 'Port 3001 or 3012 is already in use. Is `atlasrails dev` already running?' : message);
+  console.error(error?.code === 'EADDRINUSE' ? 'Port 3001 or 3012 is already in use. Is `atlasrails dev` or `atlasrails agent` already running?' : message);
   process.exitCode = 1;
 }
