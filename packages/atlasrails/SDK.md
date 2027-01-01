@@ -5,7 +5,7 @@ Public client for Atlas Rail channel payments on Solana Devnet. The SDK asks the
 ## Install
 
 ```bash
-npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.1/atlasrails.tgz
 ```
 
 ```ts

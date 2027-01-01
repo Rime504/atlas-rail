@@ -14,7 +14,7 @@ import {
 import { timingSafeEqual } from 'node:crypto';
 import { PrismaOwnerApprovalStore, PrismaVoucherSpendStore, generateUlid, prisma, type VoucherSpendStore } from '@atlas-rail/database';
 import { OwnerApprovals, approvalTerms, escalationReason, telegramConfigFromEnv } from './owner-approvals';
-import { DEFAULT_MANDATE_PROGRAM_ID, DevnetKeyring, decodeMandateAccount, findMandatePda } from '@atlas-rail/solana';
+import { DEFAULT_MANDATE_PROGRAM_ID, DevnetKeyring, RpcRateLimitedError, decodeMandateAccount, findMandatePda, rateLimitFetch } from '@atlas-rail/solana';
 import {
   EscalationRequiredError,
   GatedSignerAdapter,
@@ -176,7 +176,7 @@ export async function askChannelVoucher(input: unknown, deps: AskChannelVoucherD
   if (channel.payee !== body.recipient) return { signed: false, message: 'RecipientIsNotChannelPayee' };
   if (channel.mint !== body.asset) return { signed: false, message: 'AssetIsNotChannelMint' };
   // Revocation comes from the chain. The caller's `revoked` field can only add one.
-  const onChain = await (deps.readMandate ?? readMandateAccount)(hashMandate(body.mandate));
+  const onChain = await (deps.readMandate ?? ((hash) => readMandateAccount(hash, patientFetch)))(hashMandate(body.mandate));
   if (!onChain) return { signed: false, message: 'MandateNotOnChain' };
   if (onChain.agent !== body.mandate.agent.publicKey) return { signed: false, message: 'MandateAgentMismatch' };
   const revoked = onChain.revoked
@@ -327,12 +327,15 @@ const CHANNEL_PAYER_OFFSET = 88;
 const CHANNEL_PAYEE_OFFSET = 120;
 const CHANNEL_MINT_OFFSET = 184;
 
+/** Waits out a busy RPC. Public Devnet refuses requests after a few payments in a row. */
+const patientFetch = rateLimitFetch();
+
 /** Null when the account is missing or is not a payment-channels channel. Throws when the RPC cannot answer. */
 async function readChannelAccount(channelId: string): Promise<ChannelAccount | null> {
   const rpc = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
   let response: Response;
   try {
-    response = await fetch(rpc, {
+    response = await patientFetch(rpc, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -342,7 +345,8 @@ async function readChannelAccount(channelId: string): Promise<ChannelAccount | n
         params: [channelId, { encoding: 'base64', commitment: 'confirmed' }],
       }),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof RpcRateLimitedError) throw error;
     throw new Error('Solana RPC is down');
   }
   if (!response.ok) throw new Error('Solana RPC is down');
@@ -362,19 +366,23 @@ async function readChannelAccount(channelId: string): Promise<ChannelAccount | n
   };
 }
 
-/** Null when no Atlas Mandate account exists at the mandate's PDA. Throws when the RPC cannot answer. */
-export async function readMandateAccount(mandateHash: string): Promise<OnChainMandate | null> {
+/**
+ * Null when no Atlas Mandate account exists at the mandate's PDA. Throws when the RPC cannot answer.
+ * The default `fetch` does not wait on a busy RPC: the pay.sh authority must answer quickly or refuse.
+ */
+export async function readMandateAccount(mandateHash: string, doFetch: typeof fetch = fetch): Promise<OnChainMandate | null> {
   const rpc = process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com';
   const programId = process.env.MANDATE_PROGRAM_ID || DEFAULT_MANDATE_PROGRAM_ID;
   const { address } = findMandatePda(programId, Buffer.from(mandateHash, 'hex'));
   let response: Response;
   try {
-    response = await fetch(rpc, {
+    response = await doFetch(rpc, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getAccountInfo', params: [address, { encoding: 'base64', commitment: 'confirmed' }] }),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof RpcRateLimitedError) throw error;
     throw new Error('Solana RPC is down');
   }
   if (!response.ok) throw new Error('Solana RPC is down');

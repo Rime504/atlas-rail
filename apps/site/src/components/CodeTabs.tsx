@@ -19,7 +19,7 @@ const result = await agent.pay({ amount: 500_000n, url: 'https://shop.example/ap
 if (result.status === 'paid') console.log('paid, receipt', result.receipt.id);
 else console.log('not paid:', result.reason);`;
 
-const INSTALL = `npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+const INSTALL = `npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.1/atlasrails.tgz
 
 npx atlasrails demo # five payments decided, no wallet needed
 npx atlasrails init # writes first-payment.mjs

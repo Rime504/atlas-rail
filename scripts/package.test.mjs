@@ -1,6 +1,7 @@
 /**
  * What a new developer does, in an empty folder outside this repo: install the tarball, run the demo,
- * write first-payment.mjs and run it. The payments run on a local validator with Devnet's programs.
+ * write first-payment.mjs and run it. The payments run on a local validator with Devnet's programs,
+ * behind a proxy with the request limits of Solana's public Devnet server.
  *
  *   pnpm pack:atlasrails && pnpm test:package
  */
@@ -13,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { startLocalValidator } from './local-validator.mjs';
+import { startRateLimitedRpc } from './rate-limited-rpc.mjs';
 
 const tarball = join(dirname(fileURLToPath(import.meta.url)), '..', '.tmp', 'package', 'atlasrails.tgz');
 const dir = mkdtempSync(join(tmpdir(), 'atlasrails-new-dev-'));
@@ -63,6 +65,7 @@ test('the first payment: allowed, stopped, approved, and proven', async () => {
   assert.equal(again.code, 1, 'a second init must not overwrite the file');
 
   const validator = await startLocalValidator();
+  const busy = await startRateLimitedRpc(validator.rpcUrl);
   try {
     const { init } = createRequire(join(dir, 'package.json'))('atlasrails');
     const { publicKey } = init({ path: join(dir, '.atlasrails', 'owner.json') });
@@ -71,7 +74,7 @@ test('the first payment: allowed, stopped, approved, and proven', async () => {
     await rpc('requestAirdrop', [publicKey, 1_000_000_000]);
     while ((await balance()) === 0) await new Promise((r) => setTimeout(r, 200));
 
-    const { code, output } = await run('node', ['first-payment.mjs'], { SOLANA_RPC_URL: validator.rpcUrl, ATLAS_GENESIS: validator.genesis });
+    const { code, output } = await run('node', ['first-payment.mjs', busy.url], { ATLAS_GENESIS: validator.genesis });
     console.log(output);
     assert.equal(code, 0, output);
     assert.match(output, /1\. The agent pays \$0\.50\n\s+PAID/);
@@ -79,11 +82,13 @@ test('the first payment: allowed, stopped, approved, and proven', async () => {
     assert.match(output, /3\. You sign that one payment.*\n\s+PAID/);
     assert.match(output, /checked against Solana: PASS/);
     assert.doesNotMatch(output, /not stored on Solana yet/);
+    assert.ok(busy.stats().refused > 0, 'the limits were never reached, so this run did not test waiting');
     const spent = 1_000_000_000 - (await balance());
     console.log(`Cost: ${spent / 1e9} SOL`);
     assert.ok(spent < 100_000_000, 'the script asks for 0.1 SOL, so a run must cost less');
     assert.equal(readFileSync(join(dir, '.atlasrails', '.gitignore'), 'utf8'), '*\n');
   } finally {
+    await busy.close();
     await validator.stop();
   }
 });
