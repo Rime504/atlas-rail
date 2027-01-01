@@ -65,7 +65,7 @@ async function setup(options: { telegram?: boolean } = {}) {
     spends: new InMemoryVoucherSpendStore(),
     approvals,
     readChannel: async () => ({ payer: signers.owner.publicKey, payee: signers.merchant.publicKey, mint: TEST_MINT, settled: 0n }),
-    readMandate: async () => ({ agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
+    readMandate: async () => ({ owner: signers.owner.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
   };
   return { deps, approvals, tg, advance: (seconds: number) => (now += seconds) };
 }

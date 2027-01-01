@@ -169,6 +169,8 @@ export async function POST(req: NextRequest) {
     if (!channelInfo) return NextResponse.json({ error: 'Channel is missing' }, { status: 400 });
     const state = readCloseState(channelInfo.data);
     if (state.status !== 0) return NextResponse.json({ error: 'Channel is not open' }, { status: 400 });
+    if (state.payer !== body.owner) return NextResponse.json({ error: 'Owner is not the channel payer' }, { status: 400 });
+    if (account.owner !== body.owner) return NextResponse.json({ error: 'Owner is not the mandate owner' }, { status: 400 });
     if (amount <= state.settled || amount - state.settled > account.maxPerPayment) {
       return NextResponse.json({ error: 'Amount is not above the settled watermark within the per-payment cap' }, { status: 400 });
     }

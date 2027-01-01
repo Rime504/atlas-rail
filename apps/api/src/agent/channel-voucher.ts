@@ -92,6 +92,7 @@ export interface AskChannelVoucherDeps {
 
 /** The fields of the Atlas Mandate account the voucher ask relies on. */
 export interface OnChainMandate {
+  owner: string;
   agent: string;
   mint: string;
   revoked: boolean;
@@ -183,6 +184,7 @@ export async function askChannelVoucher(input: unknown, deps: AskChannelVoucherD
   // sign them as a made-up owner, store them on Solana, and raise its own limit.
   const owner = body.mandate.delegationChain.find((link) => link.role === 'OWNER');
   if (owner?.publicKey !== channel.payer) return { signed: false, message: 'MandateOwnerIsNotChannelPayer' };
+  if (onChain.owner !== owner.publicKey) return { signed: false, message: 'MandateOwnerMismatch' };
   const revoked = onChain.revoked
     ? { revokedAt: onChain.revokedAt, reason: 'revoked on-chain' }
     : body.revoked
@@ -397,7 +399,7 @@ export async function readMandateAccount(mandateHash: string, doFetch: typeof fe
   if (!value || value.owner !== programId || typeof encoded !== 'string') return null;
   try {
     const account = decodeMandateAccount(Buffer.from(encoded, 'base64'));
-    return { agent: account.agent, mint: account.mint, revoked: account.revoked, revokedAt: Number(account.revokedAt) };
+    return { owner: account.owner, agent: account.agent, mint: account.mint, revoked: account.revoked, revokedAt: Number(account.revokedAt) };
   } catch {
     return null;
   }

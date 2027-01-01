@@ -65,7 +65,7 @@ export async function runOfflineDemo(out: (line: string) => void = console.log):
       },
     };
     mandate = await signMandate(mandate, { role: 'AGENT', signer: agentSigner });
-    onChain = { agent: agentKey, mint, revoked: false, revokedAt: 0 };
+    onChain = { owner: owner.publicKey, agent: agentKey, mint, revoked: false, revokedAt: 0 };
     const shopChannel = key().publicKey;
     const strangerChannel = key().publicKey;
     channels.set(shopChannel, { payer: owner.publicKey, payee: shop, mint, settled: 0n });

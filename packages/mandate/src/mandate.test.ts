@@ -10,7 +10,7 @@ import {
   verifyMandate,
   verifyMandateChain,
 } from './mandate';
-import { AgentMandate, baseUnitsSchema } from './schema';
+import { AgentMandate, agentMandateSchema, baseUnitsSchema } from './schema';
 import { NOW, signedTestMandate, signers, unsignedTestMandate } from './testing';
 
 function clone<T>(value: T): T {
@@ -59,6 +59,27 @@ describe('createMandate', () => {
     const base = unsignedTestMandate();
     expect(() => createMandate({ ...base, scope: { ...base.scope, allowedResources: ['http://x/a*b'] } })).toThrow();
     expect(() => createMandate({ ...base, scope: { ...base.scope, limits: { ...base.scope.limits, maxPerWindow: '5.5' } } })).toThrow();
+  });
+
+  it('keeps the hash when unusual is left out, and accepts the owner-set unusual fields', async () => {
+    const base = unsignedTestMandate();
+    expect(base.escalation.unusual).toBeUndefined();
+    expect(hashMandate(base)).toBe(hashMandate(createMandate({ ...base, escalation: { ...base.escalation } })));
+    const unusual = { timesUsual: 2, paymentsPerMinute: 1, newRecipient: false };
+    const withUnusual = createMandate({ ...base, escalation: { ...base.escalation, unusual } });
+    expect(withUnusual.escalation.unusual).toEqual(unusual);
+    expect(hashMandate(withUnusual)).not.toBe(hashMandate(base));
+    let signed = await signMandate(withUnusual, { role: 'OWNER', signer: signers.owner });
+    signed = await signMandate(signed, { role: 'APPROVER', signer: signers.approver });
+    signed = await signMandate(signed, { role: 'AGENT', signer: signers.agent });
+    expect(verifyMandateChain(signed).valid).toBe(true);
+  });
+
+  it('rejects unusual fields outside the schema', () => {
+    const base = unsignedTestMandate();
+    expect(() => createMandate({ ...base, escalation: { ...base.escalation, unusual: { timesUsual: 1 } } })).toThrow();
+    expect(() => createMandate({ ...base, escalation: { ...base.escalation, unusual: { paymentsPerMinute: 0 } } })).toThrow();
+    expect(agentMandateSchema.safeParse({ ...base, escalation: { ...base.escalation, unusual: { timesUsual: 2, extra: true } } }).success).toBe(false);
   });
 });
 

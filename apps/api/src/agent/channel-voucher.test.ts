@@ -57,7 +57,7 @@ describe('POST /v1/channel-voucher', () => {
       clock: () => NOW,
       readChannel: async () => ({ payer: signers.owner.publicKey, payee: signers.merchant.publicKey, mint: TEST_MINT, settled: 0n }),
       spends: new InMemoryVoucherSpendStore(),
-      readMandate: async () => ({ agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
+      readMandate: async () => ({ owner: signers.owner.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
     };
   }
 
@@ -96,7 +96,7 @@ describe('POST /v1/channel-voucher', () => {
     const deps = await rail();
     const revoked = await askChannelVoucher(request(mandate, signers.merchant.publicKey), {
       ...deps,
-      readMandate: async () => ({ agent: signers.agent.publicKey, mint: TEST_MINT, revoked: true, revokedAt: NOW - 10 }),
+      readMandate: async () => ({ owner: signers.owner.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: true, revokedAt: NOW - 10 }),
     });
     expect(revoked.signed).toBe(false);
     const missing = await askChannelVoucher(request(mandate, signers.merchant.publicKey), { ...deps, readMandate: async () => null });
@@ -119,6 +119,17 @@ describe('POST /v1/channel-voucher', () => {
     forged = await signMandate(forged, { role: 'AGENT', signer: signers.agent });
     const second = await askChannelVoucher(request(forged, signers.merchant.publicKey, { cumulativeAmount: '3000000' }), deps);
     expect(second).toEqual({ signed: false, message: 'MandateOwnerIsNotChannelPayer' });
+    expect(voucherPosts).toBe(0);
+  });
+
+  it('returns no signature when the on-chain mandate owner is not the owner in the signed rules', async () => {
+    const mandate = await signedTestMandate();
+    const deps = await rail();
+    const denied = await askChannelVoucher(request(mandate, signers.merchant.publicKey), {
+      ...deps,
+      readMandate: async () => ({ owner: signers.attacker.publicKey, agent: signers.agent.publicKey, mint: TEST_MINT, revoked: false, revokedAt: 0 }),
+    });
+    expect(denied).toEqual({ signed: false, message: 'MandateOwnerMismatch' });
     expect(voucherPosts).toBe(0);
   });
 

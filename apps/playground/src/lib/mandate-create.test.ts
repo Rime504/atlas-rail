@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Keypair } from '@solana/web3.js';
 import {
@@ -62,5 +64,14 @@ describe('enforcementMap', () => {
   it('documents that recipients are not on-chain', () => {
     const recipients = enforcementMap().find((row) => row.field.includes('recipients'));
     expect(recipients?.onChain).toBe(false);
+  });
+});
+
+describe('mandate channel pay', () => {
+  it('refuses a voucher or pay when the owner is not the channel payer or the mandate owner', () => {
+    const route = readFileSync(join(__dirname, '../app/api/mandate/channel/route.ts'), 'utf8');
+    const payPath = route.slice(route.indexOf("if (body.action !== 'voucher' && body.action !== 'pay')"));
+    expect(payPath).toContain("if (state.payer !== body.owner) return NextResponse.json({ error: 'Owner is not the channel payer' }");
+    expect(payPath).toContain("if (account.owner !== body.owner) return NextResponse.json({ error: 'Owner is not the mandate owner' }");
   });
 });
