@@ -6,16 +6,15 @@ The amount the gate scores is the increment, cumulative voucher amount minus the
 
 ## 1. Call the package
 
-Install and build from this repo. The packages are not on npm, and `atlasrails` depends on the other `@atlas-rail/*` workspace packages.
-
 ```bash
-pnpm install
-pnpm --filter atlasrails build
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+npx atlasrails demo
+npx atlasrails init && node first-payment.mjs
 ```
 
-Fill `.env` from `.env.example`, start the API and the signer, and run `examples/atlasrails-pay/agent-payment.ts`. That script uses the session helpers: `loadEnv`, `importFunder`, `connect`, `init`, `beginPayment`, `createVoucherKey`, `buildSignedMandate`, `depositUpfront`, `createVoucher`, `settleChannel`, `payPayee`, and `withdrawRemainder`.
+That is a complete first payment on Devnet. The [package README](../packages/atlasrails/README.md) explains the code and each answer.
 
-The client to build on is `createAtlasRail`. It creates the on-chain mandate, opens the escrow, requests a voucher, and settles only after `onApprove` returns true when `execution` is `requireApproval`. `openChannel`, `pay`, `refundRemainder`, and `revokeMandate` are on that client. The sample is in the repository [README](../README.md). The field list is [`packages/atlasrails/MANUAL.md`](../packages/atlasrails/MANUAL.md).
+`setupAgent` is the short way in. Under it, `createAtlasRail` creates the on-chain mandate, opens the escrow, requests a voucher, and settles only after `onApprove` returns true when `execution` is `requireApproval`. `openChannel`, `pay`, `refundRemainder`, and `revokeMandate` are on that client. The sample is in the repository [README](../README.md). The field list is [`packages/atlasrails/MANUAL.md`](../packages/atlasrails/MANUAL.md).
 
 Every amount, URL, seed, and path is an argument or an environment variable. The manual is [`packages/atlasrails/MANUAL.md`](../packages/atlasrails/MANUAL.md). A missing field throws before a transaction is sent.
 
@@ -74,4 +73,4 @@ Anyone can check a devnet payment, with no account:
 
 For a voucher settlement the memo names the receipt (`atlasrail:receipt:<id>`). The verifier loads that receipt, checks that it names this transaction, and re-runs the mandate signatures, the gate decision, the on-chain settlement, and the Merkle proof against the `anchor_root` account.
 
-The packages are not published to npm yet; use them from this repository.
+`provePayment` and `Web3ChainClient` are also exported from `atlasrails`.

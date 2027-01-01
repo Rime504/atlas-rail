@@ -24,10 +24,13 @@
     "db:push": "pnpm --filter @atlas-rail/database db:push",
     "openapi": "pnpm --filter @atlas-rail/api openapi",
     "demo:pay": "node scripts/demo-pay.mjs",
-    "repro:retry": "vitest run --config vitest.config.ts --reporter verbose apps/api/src/agent/pay-authority.retry.test.ts"
+    "repro:retry": "vitest run --config vitest.config.ts --reporter verbose apps/api/src/agent/pay-authority.retry.test.ts",
+    "pack:atlasrails": "node scripts/pack-atlasrails.mjs",
+    "test:package": "node --test --test-force-exit scripts/package.test.mjs"
   },
   "devDependencies": {
     "embedded-postgres": "18.4.0-beta.17",
+    "esbuild": "^0.28.2",
     "eslint": "^9.16.0",
     "prettier": "^3.4.2",
     "turbo": "^2.3.3",
@@ -44,7 +47,7 @@
     "overrides": {
       "postcss": ">=8.5.23",
       "lodash": ">=4.18.0",
-      "js-yaml@4": ">=4.3.2",
+      "js-yaml@4": "^4.3.3",
       "ajv@8": ">=8.18.0",
       "qs@6": ">=6.16.1",
       "glob@10": ">=10.5.0",

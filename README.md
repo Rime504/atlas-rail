@@ -34,9 +34,29 @@ Atlas Rail proves the payment was allowed.
 
 **Trading agents.** Coming next. Not built yet. The plan: rules for trades, such as a maximum trade size, a list of allowed tokens and a list of allowed exchanges.
 
-## Try it in 2 minutes
+## Start here
 
-You need Node 22, pnpm 9 and the Solana CLI. `pnpm demo:pay` also needs Rust.
+You need Node 22 or newer. Nothing else.
+
+```bash
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
+npx atlasrails demo
+```
+
+`demo` takes a few seconds and needs no wallet. The real gate and signer decide five payments: one allowed, one to a stranger refused, one too big that waits for the owner, the same one after the owner signs it, and one after the rules are cancelled.
+
+Then make a real test payment on Solana Devnet:
+
+```bash
+npx atlasrails init       # writes first-payment.mjs
+node first-payment.mjs
+```
+
+The script creates a test wallet and waits while you send it free Devnet SOL from [faucet.solana.com](https://faucet.solana.com). One run uses about 0.04 SOL. It prints a Solana Explorer link for each payment and checks the receipt against the chain. Edit the file to fit your agent.
+
+## Run the full story from this repo
+
+You need Node 22, pnpm 9 and the [Solana CLI](https://solana.com/docs/intro/installation). `pnpm demo:pay` also needs Rust.
 
 ```bash
 git clone https://github.com/Rime504/atlas-rail.git
@@ -71,36 +91,25 @@ The first run builds Solana's pay tool from source. It needs Rust, a few GB of f
 
 ## Use it in your agent
 
-The npm package is coming soon. Today, build it from this repo:
+```js
+import { setupAgent } from 'atlasrails';
 
-```bash
-pnpm install
-pnpm --filter atlasrails build
-node scripts/launch-voucher-services.mjs both   # starts the gate and the signer; leave it running
-```
-
-Then, in your agent:
-
-```ts
-import { Connection } from '@solana/web3.js';
-import { createAtlasRail, keypairWallet } from 'atlasrails';
-
-const atlas = createAtlasRail({
-  apiUrl: process.env.ATLAS_API_URL!,          // the gate you started
-  apiToken: process.env.ATLAS_VOUCHER_TOKEN!,
-  connection: new Connection('https://api.devnet.solana.com', 'confirmed'),
-  wallet: keypairWallet({ path: './payer.json' }),
-  gate,                                         // the key that signs receipts
-  execution: 'autoExecute',
+const agent = await setupAgent({
+  connection, services,          // Solana Devnet, and where the gate and the signer run
+  owner, approver, receiptKey,   // three test keys
+  mint, payTo,                   // the token, and the one address the agent may pay
+  resources: ['https://shop.example/api/*'],
+  limits: { withoutAsking: 1_000_000n, perPayment: 5_000_000n, perDay: 10_000_000n, total: 20_000_000n },
+  deposit: 10_000_000n,
 });
 
-const result = await atlas.pay({ mandate, channel, recipient, mint, amount: 1000n, resourceUrl, network, expiresAt, mandateAddress });
+const result = await agent.pay({ amount: 500_000n, url: 'https://shop.example/api/report' });
 
 if (result.status === 'paid') console.log('paid, receipt', result.receipt.id);
-else console.log('not allowed:', result.reason);
+else console.log('not paid:', result.reason ?? result.message ?? result.error?.message);
 ```
 
-Creating the mandate and opening the channel are covered step by step in [`packages/atlasrails/MANUAL.md`](packages/atlasrails/MANUAL.md). A full example is in [`examples/atlasrails-pay`](examples/atlasrails-pay). The `pay` integration is in [`docs/pay-sh-authority.md`](docs/pay-sh-authority.md).
+`npx atlasrails init` writes this as a complete, runnable file. `npx atlasrails dev` runs the gate and the signer on your machine for your own agent. The answers `pay()` can give are in the [package README](packages/atlasrails/README.md), and every step and option is in [`MANUAL.md`](packages/atlasrails/MANUAL.md). The `pay` integration is in [`docs/pay-sh-authority.md`](docs/pay-sh-authority.md).
 
 ## Status
 

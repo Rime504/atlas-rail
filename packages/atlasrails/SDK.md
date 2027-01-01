@@ -5,7 +5,7 @@ Public client for Atlas Rail channel payments on Solana Devnet. The SDK asks the
 ## Install
 
 ```bash
-pnpm --filter atlasrails build
+npm install --allow-remote=root https://github.com/Rime504/atlas-rail/releases/download/v0.3.0/atlasrails.tgz
 ```
 
 ```ts
@@ -171,17 +171,9 @@ const check = await verifySavedE2eEvidence(
 
 This is read-only. It does not open channels or move funds. The recovery channel `GEMPoRi8…` is out of scope.
 
-## Clean-consumer pack (not public npm yet)
+## The installable file
 
-`atlasrails` is **not** published to the public npm registry. Workspace packages use `workspace:*`, so a lone `npm install atlasrails` from the registry will not work until those packages are published.
-
-To exercise the intended install path locally:
-
-```bash
-node scripts/pack-sdk-consumer.mjs
-```
-
-That packs `atlasrails` and its `@atlas-rail/*` deps as tarballs under `.tmp/sdk-pack/`, installs them into `D:\\atlas-rail-sdk-consumer`, and runs a `prepareOnly` smoke test (deny → allow → simulate settle → refuse broadcast).
+`pnpm pack:atlasrails` builds `.tmp/package/atlasrails.tgz` with the `@atlas-rail/*` packages inside. `pnpm test:package` installs it in an empty folder and makes a first payment on a local validator.
 
 ## Known limitations
 

@@ -65,25 +65,30 @@ test('the settled voucher is requested from the Atlas Rail API', () => {
   assert.ok(anchorMain.includes('askAtlasRail('));
 });
 
-test('treasury owner is the 32 bytes the deployed program loads', async () => {
-  const { treasuryOwnerFromElf } = await import('./channel-voucher-devnet.mjs');
-  const offset = Number(fundSrc.match(/TREASURY_OWNER_OFFSET = (\d+)/)[1]);
-  const owner = Buffer.alloc(32, 7);
-  const elf = Buffer.alloc(offset + 32);
-  elf[0] = 0x7f;
-  elf[1] = 0x45;
-  elf[2] = 0x4c;
-  elf[3] = 0x46;
-  owner.copy(elf, offset);
-  const load = Buffer.alloc(8);
-  load[0] = 0x18;
-  load[1] = 0x02;
-  load.writeUInt32LE(offset, 4);
-  load.copy(elf, 64);
+test('treasury owner is found wherever the deployed program keeps it', async () => {
+  const { TREASURY_OWNER, treasuryOwnerFromElf } = await import('../packages/atlasrails/channel-fund.mjs');
+  // One PT_LOAD segment, with the key at `at` and an lddw that loads its address.
+  const program = (at, vaddr, key = TREASURY_OWNER.toBuffer()) => {
+    const elf = Buffer.alloc(at + 64);
+    Buffer.from([0x7f, 0x45, 0x4c, 0x46]).copy(elf);
+    elf.writeBigUInt64LE(64n, 32);
+    elf.writeUInt16LE(56, 54);
+    elf.writeUInt16LE(1, 56);
+    elf.writeUInt32LE(1, 64);
+    elf.writeBigUInt64LE(120n, 72);
+    elf.writeBigUInt64LE(vaddr, 80);
+    elf.writeBigUInt64LE(BigInt(elf.length - 120), 96);
+    Buffer.from([0x18, 0x02]).copy(elf, 128);
+    elf.writeUInt32LE(Number(vaddr & 0xffffffffn) + at - 120, 132);
+    key.copy(elf, at);
+    return elf;
+  };
 
-  assert.ok(Buffer.from(treasuryOwnerFromElf(elf).toBytes()).equals(owner));
+  assert.ok(treasuryOwnerFromElf(program(61435, 120n)).equals(TREASURY_OWNER)); // address = file offset
+  assert.ok(treasuryOwnerFromElf(program(976, 0n)).equals(TREASURY_OWNER)); // the layout after the 24 November upgrade
   assert.throws(() => treasuryOwnerFromElf(Buffer.from([0, 1, 2, 3])), /not an ELF/);
-  const unloaded = Buffer.from(elf);
-  unloaded.fill(0, 64, 72);
+  const unloaded = program(976, 0n);
+  unloaded.fill(0, 128, 136);
   assert.throws(() => treasuryOwnerFromElf(unloaded), /does not load the treasury owner/);
+  assert.throws(() => treasuryOwnerFromElf(program(976, 0n, Buffer.alloc(32, 7))), /does not load the treasury owner/);
 });

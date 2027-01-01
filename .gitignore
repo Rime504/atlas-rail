@@ -58,6 +58,7 @@ playwright/.cache/
 # Local agent instructions (not part of the shared repo)
 .vercel
 .env*
+!.env.example
 
 .tmp
 .tmp-build

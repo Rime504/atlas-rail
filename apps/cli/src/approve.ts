@@ -21,6 +21,14 @@ interface ToSign {
   signers: ApprovalSigner[];
 }
 
+/** Signs one waiting payment with a key already in memory. Throws, signing nothing, if the text or the signer is wrong. */
+export async function approve(options: { id: string; apiUrl: string; owner: { secretKey: Uint8Array }; fetch?: typeof fetch }): Promise<void> {
+  const lines: string[] = [];
+  const key = new LocalEd25519Signer(options.owner.secretKey.slice(0, 32));
+  const code = await signApproval(key, { id: options.id, api: options.apiUrl, yes: true, fetch: options.fetch, out: (line) => lines.push(line) });
+  if (code !== 0) throw new Error(lines.at(-1) ?? 'Not approved');
+}
+
 /**
  * `atlas approve <id>`: the owner's or an approver's key signs one over-limit payment. The text is
  * rebuilt here from the terms and must equal what the API sent, so the server cannot get a
@@ -28,8 +36,6 @@ interface ToSign {
  */
 export async function runApprove(options: ApproveOptions): Promise<number> {
   const out = options.out ?? console.log;
-  const doFetch = options.fetch ?? fetch;
-  const api = (options.api ?? process.env.ATLAS_API_URL ?? 'http://127.0.0.1:3001').replace(/\/$/, '');
   let key: LocalEd25519Signer;
   try {
     key = new LocalEd25519Signer(Uint8Array.from(JSON.parse(readFileSync(options.keypair, 'utf8')) as number[]));
@@ -37,6 +43,13 @@ export async function runApprove(options: ApproveOptions): Promise<number> {
     out(`Cannot read the key file ${options.keypair}`);
     return 2;
   }
+  return signApproval(key, options);
+}
+
+async function signApproval(key: LocalEd25519Signer, options: Omit<ApproveOptions, 'keypair'>): Promise<number> {
+  const out = options.out ?? console.log;
+  const doFetch = options.fetch ?? fetch;
+  const api = (options.api ?? process.env.ATLAS_API_URL ?? 'http://127.0.0.1:3001').replace(/\/$/, '');
   const response = await doFetch(`${api}/v1/owner-approvals/${encodeURIComponent(options.id)}`);
   if (!response.ok) {
     out(`The API did not return approval ${options.id} (HTTP ${response.status})`);

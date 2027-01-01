@@ -2,6 +2,18 @@
 
 All notable changes to Atlas Rail will be documented in this file.
 
+## [0.3.0] - 2026-12-29
+
+### Fixed
+- Channels open again on Devnet. The payment-channels program was redeployed on 24 November 2026 with a new layout, and the client looked for the treasury key at a fixed position, so every open was refused.
+- `pnpm demo` no longer needs Anchor: it copies the mandate program from Devnet when there is no local build.
+- `.env.example` is in the repository. The setup steps told you to copy it, and it was missing.
+
+### Added
+- `atlasrails` installs from one file, with nothing to build.
+- `atlasrails demo`, `init`, `dev` and `approve` commands.
+- `setupAgent` and `createTestDollars`: from three test keys to a first payment. `atlasrails/local` runs the gate and the signer without a database.
+
 ## [Unreleased] - Agent Mandates (x402 on Solana devnet)
 
 Draft proposal, devnet only, not audited. See `spec/agent-mandate-v0.1.md` and `docs/security/threat-model.md`.
