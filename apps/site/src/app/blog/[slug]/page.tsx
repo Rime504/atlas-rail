@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Footer } from '@/components/Footer';
 import { Nav } from '@/components/Nav';
-import { X_URL } from '@/content';
+import { FOUNDER, SITE_URL } from '@/content';
 import { POSTS, formatDate } from '@/posts';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -23,8 +23,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${post.title} · Atlas Rail`,
     description: post.subtitle,
     alternates: { canonical: url },
-    openGraph: { type: 'article', url, siteName: 'Atlas Rail', title: post.title, description: post.subtitle, publishedTime: post.date },
-    twitter: { card: 'summary_large_image', title: post.title, description: post.subtitle },
+    authors: [{ name: FOUNDER.name, url: FOUNDER.x }],
+    openGraph: { type: 'article', url, siteName: 'Atlas Rail', title: post.title, description: post.subtitle, publishedTime: post.date, authors: [FOUNDER.x] },
+    twitter: { card: 'summary_large_image', creator: FOUNDER.xHandle, title: post.title, description: post.subtitle },
   };
 }
 
@@ -32,6 +33,17 @@ export default async function BlogPost({ params }: Props) {
   const { slug } = await params;
   const post = POSTS.find((p) => p.slug === slug);
   if (!post) notFound();
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: post.title,
+    description: post.subtitle,
+    datePublished: post.date,
+    url: `${SITE_URL}/blog/${post.slug}`,
+    author: { '@type': 'Person', name: FOUNDER.name, url: FOUNDER.x, sameAs: [FOUNDER.x, FOUNDER.github] },
+    publisher: { '@id': `${SITE_URL}/#org` },
+  };
 
   return (
     <>
@@ -43,12 +55,13 @@ export default async function BlogPost({ params }: Props) {
         <article>
           <h1 className="mt-8 text-[34px] font-semibold leading-[1.1] tracking-[-0.03em] text-white sm:text-[46px]">{post.title}</h1>
           <p className="mt-4 text-[18px] leading-relaxed text-muted">{post.subtitle}</p>
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
           <p className="mt-6 text-[14px] text-faint">
-            <time dateTime={post.date}>{formatDate(post.date)}</time>
-            {' · '}
-            <a href={X_URL} target="_blank" rel="noreferrer" className="link-quiet">
-              Follow on X
+            By{' '}
+            <a href={FOUNDER.x} target="_blank" rel="author noreferrer" className="link-quiet">
+              {FOUNDER.name}
             </a>
+            , {FOUNDER.role} of Atlas Rail · <time dateTime={post.date}>{formatDate(post.date)}</time>
           </p>
           <div className="mt-10 space-y-6 text-[17px] leading-[1.75] text-white/85">
             {post.body.map((text) => (
@@ -65,6 +78,19 @@ export default async function BlogPost({ params }: Props) {
               </li>
             ))}
           </ul>
+          <aside className="card mt-14 p-6">
+            <p className="text-[15px] text-white">
+              Written by {FOUNDER.name}, {FOUNDER.role} of Atlas Rail.
+            </p>
+            <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[14px]">
+              <a href={FOUNDER.x} target="_blank" rel="author noreferrer" className="link-quiet">
+                Follow {FOUNDER.xHandle} on X
+              </a>
+              <a href={FOUNDER.github} target="_blank" rel="noreferrer" className="link-quiet">
+                Rime504 on GitHub
+              </a>
+            </p>
+          </aside>
         </article>
       </main>
       <Footer />
